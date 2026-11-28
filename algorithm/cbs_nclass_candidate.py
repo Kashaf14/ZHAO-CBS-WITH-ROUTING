@@ -80,7 +80,11 @@ def _validate_domain(usecase):
         route = routes.get(name)
         if not isinstance(route, dict) or not route.get("path"):
             raise ValueError(f"Explicit fixed path required: {name}")
-        for field in ("maxFrameSize", "interval", "maxLatency", "beMaxFrameSize"):
+        # Zero is valid only for the explicitly supplied BE frame-size bound.
+        be_size = s.get("beMaxFrameSize")
+        if type(be_size) is not int or be_size < 0:
+            raise ValueError(f"Invalid beMaxFrameSize: {name}; expected a nonnegative integer")
+        for field in ("maxFrameSize", "interval", "maxLatency"):
             x = s.get(field)
             if (isinstance(x, bool) or not isinstance(x, (float, int))
                     or not math.isfinite(x) or x <= 0):

@@ -203,8 +203,9 @@ def optimize_m1_m2_candidate(optimizer, usecase, *, blocking_background_streams=
         if (stream["name"] not in usecase.fixed_routes
                 or not usecase.fixed_routes[stream["name"]].get("path")):
             raise ValueError(f"Missing explicit fixed path for stream {stream['name']}")
-        if stream.get("beMaxFrameSize") is None or stream["beMaxFrameSize"] <= 0:
-            raise ValueError(f"Explicit positive BE maximum frame size required for {stream['name']}")
+        be_size = stream.get("beMaxFrameSize")
+        if type(be_size) is not int or be_size < 0:
+            raise ValueError(f"Explicit nonnegative integer BE maximum frame size required for {stream['name']}")
         if (stream["interval"] <= 0 or stream["maxLatency"] <= 0
                 or stream["maxFrameSize"] <= 0):
             raise ValueError(f"Invalid positive traffic parameters for {stream['name']}")

@@ -24,6 +24,7 @@ def validate_cbs_precheck(request: dict, usecase, optimizer) -> None:
     # Zhao's non-preemptive blocking model needs an explicit lower-priority
     # Best Effort maximum frame size. This is optimizer-specific, not a
     # mandatory field in the algorithm-independent shared request contract.
+    # Zero explicitly declares no BE blocking; omission is not zero.
     cbs_mechanism = next(
         (m for m in request.get("mechanisms", [])
          if isinstance(m, dict) and m.get("name") == "CBS"),
@@ -34,9 +35,9 @@ def validate_cbs_precheck(request: dict, usecase, optimizer) -> None:
         constraints.get("maxBestEffortFrameSizeBytes")
         if isinstance(constraints, dict) else None
     )
-    if type(be_size) is not int or be_size <= 0:
+    if type(be_size) is not int or be_size < 0:
         raise CBSResponseConversionError(
-            "Zhao CBS requires a positive integer "
+            "Zhao CBS requires an explicit nonnegative integer "
             "mechanisms[CBS].constraints.maxBestEffortFrameSizeBytes"
         )
 

@@ -124,8 +124,19 @@ class CBSPrecheckTests(unittest.TestCase):
         with self.assertRaisesRegex(CBSResponseConversionError, "maxBestEffortFrameSizeBytes"):
             self.check(req, uc)
 
+    def test_zero_best_effort_bound_accepted(self):
+        req, uc = scenario()
+        req["mechanisms"][0]["constraints"]["maxBestEffortFrameSizeBytes"] = 0
+        self.check(req, uc)
+
+    def test_missing_best_effort_field_rejected(self):
+        req, uc = scenario()
+        del req["mechanisms"][0]["constraints"]["maxBestEffortFrameSizeBytes"]
+        with self.assertRaisesRegex(CBSResponseConversionError, "maxBestEffortFrameSizeBytes"):
+            self.check(req, uc)
+
     def test_invalid_best_effort_bound_rejected(self):
-        for bad in (0, -1, True, 1.5, "1500", None):
+        for bad in (-1, True, False, 1.5, "1500", None):
             with self.subTest(value=bad):
                 req, uc = scenario()
                 req["mechanisms"][0]["constraints"]["maxBestEffortFrameSizeBytes"] = bad

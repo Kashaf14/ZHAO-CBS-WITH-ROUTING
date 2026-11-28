@@ -51,7 +51,11 @@ def _validate_synthetic_m3_domain(usecase):
         route = usecase.fixed_routes.get(name)
         if not route or not route.get("path"):
             raise ValueError(f"Missing fixed path: {name}")
-        for field in ("maxFrameSize", "interval", "maxLatency", "beMaxFrameSize"):
+        # Zero is valid only for the explicitly supplied BE frame-size bound.
+        be_size = s.get("beMaxFrameSize")
+        if type(be_size) is not int or be_size < 0:
+            raise ValueError(f"Invalid beMaxFrameSize: {name}; expected a nonnegative integer")
+        for field in ("maxFrameSize", "interval", "maxLatency"):
             value = s.get(field)
             if (isinstance(value, bool) or not isinstance(value, (int, float))
                     or not math.isfinite(value) or value <= 0):

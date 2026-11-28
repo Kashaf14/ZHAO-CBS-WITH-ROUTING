@@ -74,6 +74,27 @@ class SinglePortBenchmarkTests(unittest.TestCase):
         )
         self.assertLess(group["sharedDelayNs"], 2_800_000)
 
+    def test_no_be_or_other_class_has_zero_blocking_and_hi_credit(self):
+        uc = one_stream_usecase(benchmark=True)
+        uc.streams[0]["beMaxFrameSize"] = 0
+        result = optimize_nclass_candidate(CBSOptimizer(), uc)
+        group = result["portClassGroups"][0]
+        self.assertEqual(group["blockingFrameBits"], 0)
+        self.assertEqual(group["sharedCBS"]["creditMaxBits"], 0)
+        self.assertTrue(result["allDeadlinesSatisfied"])
+
+    def test_invalid_or_missing_be_is_rejected_by_solver(self):
+        for value in (-1, 0.5, False, True, None, "0"):
+            with self.subTest(value=value):
+                uc = one_stream_usecase(benchmark=True)
+                uc.streams[0]["beMaxFrameSize"] = value
+                with self.assertRaisesRegex(ValueError, "beMaxFrameSize"):
+                    optimize_nclass_candidate(CBSOptimizer(), uc)
+        uc = one_stream_usecase(benchmark=True)
+        del uc.streams[0]["beMaxFrameSize"]
+        with self.assertRaisesRegex(ValueError, "beMaxFrameSize"):
+            optimize_nclass_candidate(CBSOptimizer(), uc)
+
     def test_default_keeps_both_egress_stages(self):
         result = optimize_nclass_candidate(
             CBSOptimizer(), one_stream_usecase(benchmark=False)
