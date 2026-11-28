@@ -2,7 +2,7 @@
   "schemaVersion": "1.4",
   "operation": "configuration",
   "optimizationTask": {
-    "taskId": "zhao-tc2-period-1100us",
+    "taskId": "zhao-tc2-period-1000us",
     "intent": "INITIAL_CONFIGURATION",
     "trigger": "USER_REQUEST",
     "scope": {
@@ -197,14 +197,14 @@
             "ES-RX"
           ],
           "trafficSpec": {
-            "intervalNs": 1100000,
+            "intervalNs": 1000000,
             "maxIntervalFrames": 1,
             "maxFrameSize": 542,
             "serializationOverheadBytes": 0,
             "interFrameGapBytes": 0
           },
           "userToNetworkRequirements": {
-            "maxLatencyNs": 1100000
+            "maxLatencyNs": 1000000
           },
           "trafficClassId": "M1"
         },
@@ -237,14 +237,14 @@
             "ES-RX"
           ],
           "trafficSpec": {
-            "intervalNs": 1100000,
+            "intervalNs": 1000000,
             "maxIntervalFrames": 1,
             "maxFrameSize": 542,
             "serializationOverheadBytes": 0,
             "interFrameGapBytes": 0
           },
           "userToNetworkRequirements": {
-            "maxLatencyNs": 1100000
+            "maxLatencyNs": 1000000
           },
           "trafficClassId": "M1"
         },
@@ -277,14 +277,14 @@
             "ES-RX"
           ],
           "trafficSpec": {
-            "intervalNs": 1100000,
+            "intervalNs": 1000000,
             "maxIntervalFrames": 1,
             "maxFrameSize": 542,
             "serializationOverheadBytes": 0,
             "interFrameGapBytes": 0
           },
           "userToNetworkRequirements": {
-            "maxLatencyNs": 1100000
+            "maxLatencyNs": 1000000
           },
           "trafficClassId": "M2"
         },
@@ -317,14 +317,14 @@
             "ES-RX"
           ],
           "trafficSpec": {
-            "intervalNs": 1100000,
+            "intervalNs": 1000000,
             "maxIntervalFrames": 1,
             "maxFrameSize": 542,
             "serializationOverheadBytes": 0,
             "interFrameGapBytes": 0
           },
           "userToNetworkRequirements": {
-            "maxLatencyNs": 1100000
+            "maxLatencyNs": 1000000
           },
           "trafficClassId": "M2"
         },
@@ -671,7 +671,7 @@
     ]
   },
   "metadata": {
-    "scenarioId": "zhao-tc2-period-1100us",
+    "scenarioId": "zhao-tc2-period-1000us",
     "source": "Zhao et al. 2024 Section VII-B Fig. 6; reconstructed single-egress benchmark"
   }
 }

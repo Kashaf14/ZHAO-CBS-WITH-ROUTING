@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.3",
   "job": {
-    "jobId": "85fefadc-9206-41c6-843d-f10a18091bd2",
+    "jobId": "347505a6-b716-4230-a9f0-c436a1cfba5b",
     "status": "COMPLETED"
   },
   "selection": {
@@ -37,10 +37,10 @@
                         {
                           "egressQueueId": 5,
                           "adminState": "ENABLED",
-                          "adminIdleSlopeBps": 8207148,
-                          "sendSlopeBps": 91792852,
-                          "hiCreditBytes": 45,
-                          "loCreditBytes": 498
+                          "adminIdleSlopeBps": 9065062,
+                          "sendSlopeBps": 90934938,
+                          "hiCreditBytes": 50,
+                          "loCreditBytes": 493
                         }
                       ],
                       "scheduling": "CREDIT_BASED_SHAPER"
@@ -51,10 +51,10 @@
                         {
                           "egressQueueId": 4,
                           "adminState": "ENABLED",
-                          "adminIdleSlopeBps": 8207148,
-                          "sendSlopeBps": 91792852,
-                          "hiCreditBytes": 45,
-                          "loCreditBytes": 498
+                          "adminIdleSlopeBps": 9065062,
+                          "sendSlopeBps": 90934938,
+                          "hiCreditBytes": 50,
+                          "loCreditBytes": 493
                         }
                       ],
                       "scheduling": "CREDIT_BASED_SHAPER"
@@ -80,7 +80,7 @@
           "affectedResourceIds": [
             "f1"
           ],
-          "message": "CBS analytical path delay 1100000.000000000 ns; deadline 1100000 ns"
+          "message": "CBS analytical path delay 1000000.000000000 ns; deadline 1000000 ns"
         },
         {
           "name": "deadline:f2",
@@ -88,7 +88,7 @@
           "affectedResourceIds": [
             "f2"
           ],
-          "message": "CBS analytical path delay 1100000.000000000 ns; deadline 1100000 ns"
+          "message": "CBS analytical path delay 1000000.000000000 ns; deadline 1000000 ns"
         },
         {
           "name": "deadline:f3",
@@ -96,7 +96,7 @@
           "affectedResourceIds": [
             "f3"
           ],
-          "message": "CBS analytical path delay 1100000.000000000 ns; deadline 1100000 ns"
+          "message": "CBS analytical path delay 1000000.000000000 ns; deadline 1000000 ns"
         },
         {
           "name": "deadline:f4",
@@ -104,7 +104,7 @@
           "affectedResourceIds": [
             "f4"
           ],
-          "message": "CBS analytical path delay 1100000.000000000 ns; deadline 1100000 ns"
+          "message": "CBS analytical path delay 1000000.000000000 ns; deadline 1000000 ns"
         }
       ],
       "details": {
@@ -129,15 +129,15 @@
                   "linkSpeedBps": 100000000
                 }
               ],
-              "deadline": 1100000,
+              "deadline": 1000000,
               "frameSize": 542,
-              "interval": 1100000,
-              "rateBps": 3941818.1818181816,
+              "interval": 1000000,
+              "rateBps": 4336000.0,
               "burstBits": 4336,
-              "rhoBps": 3941818.1818181816,
+              "rhoBps": 4336000.0,
               "beMaxFrameBits": 0,
               "localDeadlinesNs": [
-                1100000.0
+                1000000.0
               ],
               "portBurstsBits": [
                 4336.0
@@ -160,15 +160,15 @@
                   "linkSpeedBps": 100000000
                 }
               ],
-              "deadline": 1100000,
+              "deadline": 1000000,
               "frameSize": 542,
-              "interval": 1100000,
-              "rateBps": 3941818.1818181816,
+              "interval": 1000000,
+              "rateBps": 4336000.0,
               "burstBits": 4336,
-              "rhoBps": 3941818.1818181816,
+              "rhoBps": 4336000.0,
               "beMaxFrameBits": 0,
               "localDeadlinesNs": [
-                1100000.0
+                1000000.0
               ],
               "portBurstsBits": [
                 4336.0
@@ -191,15 +191,15 @@
                   "linkSpeedBps": 100000000
                 }
               ],
-              "deadline": 1100000,
+              "deadline": 1000000,
               "frameSize": 542,
-              "interval": 1100000,
-              "rateBps": 3941818.1818181816,
+              "interval": 1000000,
+              "rateBps": 4336000.0,
               "burstBits": 4336,
-              "rhoBps": 3941818.1818181816,
+              "rhoBps": 4336000.0,
               "beMaxFrameBits": 0,
               "localDeadlinesNs": [
-                1100000.0
+                1000000.0
               ],
               "portBurstsBits": [
                 4336.0
@@ -222,15 +222,15 @@
                   "linkSpeedBps": 100000000
                 }
               ],
-              "deadline": 1100000,
+              "deadline": 1000000,
               "frameSize": 542,
-              "interval": 1100000,
-              "rateBps": 3941818.1818181816,
+              "interval": 1000000,
+              "rateBps": 4336000.0,
               "burstBits": 4336,
-              "rhoBps": 3941818.1818181816,
+              "rhoBps": 4336000.0,
               "beMaxFrameBits": 0,
               "localDeadlinesNs": [
-                1100000.0
+                1000000.0
               ],
               "portBurstsBits": [
                 4336.0
@@ -246,31 +246,31 @@
                 "f1",
                 "f2"
               ],
-              "aggregateRhoBps": 7883636.363636363,
+              "aggregateRhoBps": 8672000.0,
               "aggregateBurstBits": 8672,
               "maxFrameBits": 4336,
               "linkSpeedBps": 100000000,
               "streamDeadlines": [
                 {
                   "stream": "f1",
-                  "deadlineNs": 1100000.0
+                  "deadlineNs": 1000000.0
                 },
                 {
                   "stream": "f2",
-                  "deadlineNs": 1100000.0
+                  "deadlineNs": 1000000.0
                 }
               ],
               "beMaxFrameBits": 0,
               "streamBursts": [
                 {
                   "stream": "f1",
-                  "rhoBps": 3941818.1818181816,
+                  "rhoBps": 4336000.0,
                   "burstBits": 4336.0,
                   "maxFrameBits": 4336
                 },
                 {
                   "stream": "f2",
-                  "rhoBps": 3941818.1818181816,
+                  "rhoBps": 4336000.0,
                   "burstBits": 4336.0,
                   "maxFrameBits": 4336
                 }
@@ -287,9 +287,9 @@
                   "predecessor": null
                 }
               ],
-              "requiredDeadlineNs": 1100000.0,
+              "requiredDeadlineNs": 1000000.0,
               "aggregatePortBurstBits": 8672.0,
-              "theorem1DeadlineNs": 1100000.0,
+              "theorem1DeadlineNs": 1000000.0,
               "blockingFrameBits": 4336,
               "sharedXYPoint": {
                 "xNs": 0.0,
@@ -297,12 +297,12 @@
               },
               "zhaoPriorityRank": 1,
               "sharedCBS": {
-                "idleSlopeBps": 8207147.183525137,
-                "sendSlopeBps": -91792852.81647487,
-                "creditMinBits": -3980.1380981223506,
-                "creditMaxBits": 355.8619018776499
+                "idleSlopeBps": 9065061.046997825,
+                "sendSlopeBps": -90934938.95300217,
+                "creditMinBits": -3942.938953002174,
+                "creditMaxBits": 393.06104699782566
               },
-              "sharedDelayNs": 1100000.0,
+              "sharedDelayNs": 1000000.0000000002,
               "diagnosticBreakpointCount": 1
             },
             {
@@ -313,31 +313,31 @@
                 "f3",
                 "f4"
               ],
-              "aggregateRhoBps": 7883636.363636363,
+              "aggregateRhoBps": 8672000.0,
               "aggregateBurstBits": 8672,
               "maxFrameBits": 4336,
               "linkSpeedBps": 100000000,
               "streamDeadlines": [
                 {
                   "stream": "f3",
-                  "deadlineNs": 1100000.0
+                  "deadlineNs": 1000000.0
                 },
                 {
                   "stream": "f4",
-                  "deadlineNs": 1100000.0
+                  "deadlineNs": 1000000.0
                 }
               ],
               "beMaxFrameBits": 0,
               "streamBursts": [
                 {
                   "stream": "f3",
-                  "rhoBps": 3941818.1818181816,
+                  "rhoBps": 4336000.0,
                   "burstBits": 4336.0,
                   "maxFrameBits": 4336
                 },
                 {
                   "stream": "f4",
-                  "rhoBps": 3941818.1818181816,
+                  "rhoBps": 4336000.0,
                   "burstBits": 4336.0,
                   "maxFrameBits": 4336
                 }
@@ -354,9 +354,9 @@
                   "predecessor": null
                 }
               ],
-              "requiredDeadlineNs": 1100000.0,
+              "requiredDeadlineNs": 1000000.0,
               "aggregatePortBurstBits": 8672.0,
-              "theorem1DeadlineNs": 1100000.0,
+              "theorem1DeadlineNs": 1000000.0,
               "blockingFrameBits": 0,
               "sharedXYPoint": {
                 "xNs": 0.0,
@@ -364,70 +364,70 @@
               },
               "zhaoPriorityRank": 2,
               "sharedCBS": {
-                "idleSlopeBps": 8207147.183525137,
-                "sendSlopeBps": -91792852.81647487,
-                "creditMinBits": -3980.1380981223506,
-                "creditMaxBits": 355.86190187765
+                "idleSlopeBps": 9065061.046997825,
+                "sendSlopeBps": -90934938.95300217,
+                "creditMinBits": -3942.938953002174,
+                "creditMaxBits": 393.06104699782566
               },
-              "sharedDelayNs": 1100000.0,
+              "sharedDelayNs": 1000000.0000000002,
               "diagnosticBreakpointCount": 1
             }
           ],
           "sharedStreamResults": [
             {
               "stream": "f1",
-              "sharedPathDelayNs": 1100000.0,
-              "deadlineNs": 1100000,
+              "sharedPathDelayNs": 1000000.0000000002,
+              "deadlineNs": 1000000,
               "deadlineSatisfied": true,
               "portDelays": [
                 {
                   "node": "SW1",
                   "port": "P5",
-                  "delayNs": 1100000.0
+                  "delayNs": 1000000.0000000002
                 }
               ]
             },
             {
               "stream": "f2",
-              "sharedPathDelayNs": 1100000.0,
-              "deadlineNs": 1100000,
+              "sharedPathDelayNs": 1000000.0000000002,
+              "deadlineNs": 1000000,
               "deadlineSatisfied": true,
               "portDelays": [
                 {
                   "node": "SW1",
                   "port": "P5",
-                  "delayNs": 1100000.0
+                  "delayNs": 1000000.0000000002
                 }
               ]
             },
             {
               "stream": "f3",
-              "sharedPathDelayNs": 1100000.0,
-              "deadlineNs": 1100000,
+              "sharedPathDelayNs": 1000000.0000000002,
+              "deadlineNs": 1000000,
               "deadlineSatisfied": true,
               "portDelays": [
                 {
                   "node": "SW1",
                   "port": "P5",
-                  "delayNs": 1100000.0
+                  "delayNs": 1000000.0000000002
                 }
               ]
             },
             {
               "stream": "f4",
-              "sharedPathDelayNs": 1100000.0,
-              "deadlineNs": 1100000,
+              "sharedPathDelayNs": 1000000.0000000002,
+              "deadlineNs": 1000000,
               "deadlineSatisfied": true,
               "portDelays": [
                 {
                   "node": "SW1",
                   "port": "P5",
-                  "delayNs": 1100000.0
+                  "delayNs": 1000000.0000000002
                 }
               ]
             }
           ],
-          "overallWorstCaseDelayNs": 1100000.0,
+          "overallWorstCaseDelayNs": 1000000.0000000002,
           "allDeadlinesSatisfied": true,
           "benchmarkEgressPort": [
             "SW1",
@@ -435,21 +435,21 @@
           ],
           "validationNote": "Experimental variable-N Zhao analytical CBS candidate only. Untargeted lower-priority streams contribute blocking only; Local deadline bounds are not independent NC schedulability verification; Manager/CNC and actual queue mapping not validated.",
           "kpis": {
-            "executionTimeMs": 1.211582995892968,
+            "executionTimeMs": 1.3760410001850687,
             "cpuTimeMs": 0.0,
-            "memoryBeforeBytes": 111157248,
-            "memoryAfterBytes": 111177728,
-            "memoryDeltaBytes": 20480
+            "memoryBeforeBytes": 112111616,
+            "memoryAfterBytes": 112111616,
+            "memoryDeltaBytes": 0
           }
         }
       }
     },
     "kpis": {
-      "executionTimeMs": 1.211582995892968,
+      "executionTimeMs": 1.3760410001850687,
       "cpuTimeMs": 0.0,
-      "memoryBeforeBytes": 111157248,
-      "memoryAfterBytes": 111177728,
-      "memoryDeltaBytes": 20480
+      "memoryBeforeBytes": 112111616,
+      "memoryAfterBytes": 112111616,
+      "memoryDeltaBytes": 0
     },
     "warnings": [
       {
@@ -467,19 +467,19 @@
     "errors": []
   },
   "frameworkKpis": {
-    "manager_request_validation_ms": 114.610375,
-    "manager_selection_ms": 0.091834,
+    "manager_request_validation_ms": 7.452209,
+    "manager_selection_ms": 0.143334,
     "manager_optimizer_request_body_bytes": 7959,
-    "manager_optimizer_response_body_bytes": 6438,
-    "manager_optimizer_call_ms": 22.050292,
-    "manager_response_validation_ms": 110.761042,
-    "manager_stored_optimizer_result_json_bytes": 6971,
-    "manager_processing_ms": 135.1795,
-    "manager_process_cpu_time_ms": 113.17436,
-    "manager_process_rss_before_bytes": 73105408,
-    "manager_process_rss_after_bytes": 73678848,
-    "manager_process_rss_delta_bytes": 573440,
-    "manager_result_storage_ms": 0.317459
+    "manager_optimizer_response_body_bytes": 6409,
+    "manager_optimizer_call_ms": 33.371042,
+    "manager_response_validation_ms": 1.996042,
+    "manager_stored_optimizer_result_json_bytes": 6942,
+    "manager_processing_ms": 37.847542,
+    "manager_process_cpu_time_ms": 5.472447999999935,
+    "manager_process_rss_before_bytes": 41877504,
+    "manager_process_rss_after_bytes": 44253184,
+    "manager_process_rss_delta_bytes": 2375680,
+    "manager_result_storage_ms": 0.340875
   },
   "finalStatus": "notEvaluated",
   "warnings": [
