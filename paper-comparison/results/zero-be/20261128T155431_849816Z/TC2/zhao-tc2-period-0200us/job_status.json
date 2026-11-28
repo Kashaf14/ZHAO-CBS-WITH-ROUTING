@@ -1,0 +1,7 @@
+{
+  "jobId": "36965737-f67b-49b8-8d5c-2c8be5740a52",
+  "status": "FAILED",
+  "task": "configuration",
+  "mechanism": "CBS",
+  "error": "Optimizer service returned HTTP 400: {\"detail\":{\"code\":\"OPTIMIZATION_FAILED\",\"message\":\"CBS idleSlope plus higher-priority reservations reaches link capacity\"}}"
+}

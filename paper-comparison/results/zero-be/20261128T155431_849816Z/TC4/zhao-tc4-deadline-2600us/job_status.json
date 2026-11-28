@@ -1,0 +1,7 @@
+{
+  "jobId": "ec3faf64-6837-4a18-ac0b-0ed604d89663",
+  "status": "COMPLETED",
+  "task": "configuration",
+  "mechanism": "CBS",
+  "optimizer": "Zhao CBS"
+}

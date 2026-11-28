@@ -1,0 +1,13 @@
+{
+  "started_utc": "20261128T155431_849816Z",
+  "manager_url": "http://127.0.0.1:8000",
+  "expected_optimizer": "zhao-cbs",
+  "expected_benchmark_port": [
+    "SW1",
+    "P5"
+  ],
+  "scenario_count": 38,
+  "job_timeout_seconds": 300,
+  "execution": "sequential",
+  "be_bytes": 0
+}
