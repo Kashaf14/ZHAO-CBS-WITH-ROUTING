@@ -22,7 +22,7 @@
     {
       "name": "CBS",
       "constraints": {
-        "maxBestEffortFrameSizeBytes": 1542
+        "maxBestEffortFrameSizeBytes": 0
       }
     }
   ],
