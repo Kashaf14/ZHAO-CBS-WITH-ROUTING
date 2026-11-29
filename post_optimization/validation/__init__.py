@@ -1,1 +1,1 @@
-"""Reserved for a separately implemented and tested response validator."""
+"""CBS-specific response validation during post-optimization preparation."""

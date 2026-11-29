@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from pre_optimization.preparation.class_translation import CBSClassTranslationError
+from post_optimization.validation.response_validator import (
+    validate_class_mapping, validate_restored_class,
+)
 
 def restore_client_classes_in_cbs_result(result: dict, mapping: dict[str, str]) -> dict:
     """Restore every diagnostic srClass without changing CBS numeric values.
@@ -11,19 +13,14 @@ def restore_client_classes_in_cbs_result(result: dict, mapping: dict[str, str]) 
     The standard v1.3 response adapter checks that portClassGroups.srClass
     equals original forwardingPlane.streams[].definition.trafficClassId.
     """
-    inverse = {solver: client for client, solver in mapping.items()}
-    if len(inverse) != len(mapping):
-        raise CBSClassTranslationError("Non-bijective client/Zhao class mapping")
+    inverse = validate_class_mapping(mapping)
 
     def convert(value):
         if isinstance(value, dict):
             converted = {}
             for key, member in value.items():
                 if key == "srClass":
-                    if member not in inverse:
-                        raise CBSClassTranslationError(
-                            f"Unexpected Zhao class in optimizer result: {member!r}"
-                        )
+                    validate_restored_class(member, inverse)
                     converted[key] = inverse[member]
                 else:
                     converted[key] = convert(member)
