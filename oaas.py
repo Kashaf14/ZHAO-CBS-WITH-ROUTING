@@ -138,9 +138,8 @@ def optimize(payload: dict):
         # Numerical optimization only; preparation and validation are excluded.
         result = execute_optimization(usecase)
 
-        # A route delta is returned for semantic validation; CNC must separately
-        # implement its application. The native Phase-1 adapter still rejects it.
-
+        # generated routes are included in changes field of the optimization response.
+        # using these changes is the responsibility of the consumer.
         try:
             # Restore client class IDs before the existing response adapter
             # validates each portClassGroups.srClass against the input request.
