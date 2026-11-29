@@ -80,7 +80,6 @@ def execute_optimization(usecase):
 
 
 def optimize(payload: dict):
-    """Run preparation, numerical optimization, validation and response mapping."""
     with optimization_lock:
         try:
             usecase = build_usecase_from_payload(payload)

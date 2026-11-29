@@ -289,20 +289,20 @@ def validate_queue_capacity(
 def validate_cbs_request(request: dict, usecase, optimizer) -> None:
     """Orchestrate CBS-specific pre-optimization validation."""
 
-    # Step 1: Validate algorithm-specific constraints.
+    # 1: Validate algorithm-specific constraints.
     validate_cbs_constraints(request)
 
-    # Step 2: Index topology ports and existing configurations.
+    # 2: Index topology ports and existing configurations.
     topology_ports = _port_index(
         request["forwardingPlane"]["topology"]
     )
 
     config_ports = index_port_configurations(request)
 
-    # Step 3: Validate streams and collect targeted egress groups.
+    # 3: Validate streams and collect targeted egress groups.
     group_pcps = collect_target_egress_groups(usecase, optimizer)
 
-    # Step 4: Validate physical queues and hardware capabilities.
+    # 4: Validate physical queues and hardware capabilities.
     queues_per_port = validate_egress_queues(
         request,
         group_pcps,
@@ -310,6 +310,6 @@ def validate_cbs_request(request: dict, usecase, optimizer) -> None:
         config_ports,
     )
 
-    # Step 5: Validate the number of targeted CBS queues.
+    # 5: Validate the number of targeted CBS queues.
     validate_queue_capacity(request, queues_per_port)
 

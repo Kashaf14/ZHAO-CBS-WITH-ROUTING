@@ -34,13 +34,7 @@ def validate_rounded_idle_slope(rounded, speed_bps, caps, label):
 
 
 def validate_generated_result(request: dict[str, Any], legacy: dict[str, Any]) -> list:
-    """Validate the generated CBS result and return prepared physical queues.
-
-    A single entry point owns the solution-validation sequence. Device mapping
-    and numeric guards must run before conversion, while aggregate capacity
-    uses the rounded values. A no-solution result produces no configuration.
-    Conversion helpers are imported here to avoid an import cycle.
-    """
+    """Validate the generated CBS result and return prepared physical queues."""
     from post_optimization.preparation.configuration_preparation import (
         PreparedCBSQueue, PortConfiguration, admin_idle_slope,
     )
