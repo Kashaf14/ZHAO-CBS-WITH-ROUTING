@@ -10,6 +10,11 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+# Load the shared exception module before patch.dict snapshots sys.modules.
+# Otherwise the isolated solver import can create a second exception class.
+from pre_optimization.preparation.class_translation import CBSClassTranslationError
+from post_optimization.preparation.class_restoration import restore_client_classes_in_cbs_result
+
 # Supply the same egress helper interface used by the real N-class solver.
 # This isolates the adapter wiring without substituting a numerical solve.
 package = types.ModuleType("optimization")
@@ -32,9 +37,7 @@ with patch.dict(sys.modules, {
     spec = importlib.util.spec_from_file_location("cbs_translation_boundary_isolated", source)
     boundary = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(boundary)
-CBSClassTranslationError = boundary.CBSClassTranslationError
 prepare_cbs_solver_usecase = boundary.prepare_cbs_solver_usecase
-from post_optimization.preparation.class_restoration import restore_client_classes_in_cbs_result
 
 
 def request():
