@@ -6,20 +6,18 @@ while the published response uses the client's original IDs.
 
 from __future__ import annotations
 
-from copy import deepcopy
-
-from cbs_class_translation import (
+from pre_optimization.preparation.class_translation import (
     CBSClassTranslationError,
     derive_zhao_class_mapping,
 )
-from algorithm.cbs_nclass_candidate import _cbs_egress_context
+from optimization.cbs_nclass_candidate import _cbs_egress_context
 
 def prepare_cbs_solver_usecase(request: dict, usecase, optimizer) -> dict[str, str]:
     """Return {client class: Zhao class} and translate the *internal* Usecase.
 
     All required mapping/route validation is completed before the Usecase is
-    changed. Caller must perform the established CBS hardware precheck after
-    this step; this mapper alone does not assert CBS capability or feasibility.
+    changed. The service performs CBS hardware prechecks before this step;
+    this mapper alone does not assert CBS capability or feasibility.
     """
     egress_by_stream = {}
     for stream in usecase.streams:
@@ -64,34 +62,3 @@ def prepare_cbs_solver_usecase(request: dict, usecase, optimizer) -> dict[str, s
     return mapping
 
 
-def restore_client_classes_in_cbs_result(result: dict, mapping: dict[str, str]) -> dict:
-    """Restore every diagnostic srClass without changing CBS numeric values.
-
-    Use a copy so the internal solver result remains in Zhao notation.
-    The standard v1.3 response adapter checks that portClassGroups.srClass
-    equals original forwardingPlane.streams[].definition.trafficClassId.
-    """
-    inverse = {solver: client for client, solver in mapping.items()}
-    if len(inverse) != len(mapping):
-        raise CBSClassTranslationError("Non-bijective client/Zhao class mapping")
-
-    def convert(value):
-        if isinstance(value, dict):
-            converted = {}
-            for key, member in value.items():
-                if key == "srClass":
-                    if member not in inverse:
-                        raise CBSClassTranslationError(
-                            f"Unexpected Zhao class in optimizer result: {member!r}"
-                        )
-                    converted[key] = inverse[member]
-                else:
-                    converted[key] = convert(member)
-            return converted
-        if isinstance(value, list):
-            return [convert(item) for item in value]
-        if isinstance(value, tuple):
-            return tuple(convert(item) for item in value)
-        return deepcopy(value)
-
-    return convert(result)

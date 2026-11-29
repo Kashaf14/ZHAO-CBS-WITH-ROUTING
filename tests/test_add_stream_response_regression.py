@@ -16,7 +16,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from cbs_response_adapter import build_cbs_response_v13
+from post_optimization.preparation.response_adapter import build_cbs_response_v13
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "add_stream_captured_request.json"
 
@@ -55,7 +55,7 @@ class TestProposedAddStreamSerialization(unittest.TestCase):
                          ["add", "add"])
 
     def test_returns_both_full_additions_without_existing_stream_updates(self):
-        with patch("cbs_response_adapter._partial_changes_from_result", return_value={}):
+        with patch("post_optimization.preparation.response_adapter._partial_changes_from_result", return_value={}):
             response = build_cbs_response_v13(
                 self.request, fake_numerical(self.request), prepared=[], generated_routes=self.routes
             )
@@ -80,7 +80,7 @@ class TestProposedAddStreamSerialization(unittest.TestCase):
                              {"queueId": 7, "scheduling": "CREDIT_BASED_SHAPER",
                               "cbs": [{"egressQueueId": 7, "adminIdleSlopeBps": 12000000}]}
                          ]}]}]}}
-        with patch("cbs_response_adapter._partial_changes_from_result",
+        with patch("post_optimization.preparation.response_adapter._partial_changes_from_result",
                    return_value=deepcopy(cbs_sentinel)):
             response = build_cbs_response_v13(
                 self.request, fake_numerical(self.request), prepared=[], generated_routes=self.routes

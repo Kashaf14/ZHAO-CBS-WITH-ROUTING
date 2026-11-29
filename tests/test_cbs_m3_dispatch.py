@@ -17,13 +17,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from algorithm.cbs import CBSOptimizer
-from algorithm.cbs_m3_candidate import optimize_m1_m2_m3_candidate
-from usecase_adapter import build_usecase_from_payload
+from optimization.cbs import CBSOptimizer
+from optimization.cbs_m3_candidate import optimize_m1_m2_m3_candidate
+from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 from test_cbs_m3_candidate import m3_request_from_tc1
 from test_cbs_m3_response_boundary import with_test_only_mappings
-from cbs_response_adapter import build_cbs_response_v13 as _map_response
-from algorithm.cbs_configuration import prepare_cbs_configuration
+from post_optimization.preparation.response_adapter import build_cbs_response_v13 as _map_response
+from post_optimization.preparation.configuration_preparation import prepare_cbs_configuration
 from tsn_contract_validator.response import validate_common_response
 
 TC1 = ROOT / "tests" / "fixtures" / "cbs-paper-tc1-step17-original.json"
@@ -45,7 +45,7 @@ class TestCBSM3Dispatch(unittest.TestCase):
 
     def test_dispatch_invokes_generic_nclass_solver(self):
         # After migration, optimize() must call the same N-class path for M3.
-        import algorithm.cbs_nclass_candidate as candidate
+        import optimization.cbs_nclass_candidate as candidate
         with patch.object(candidate, "optimize_nclass_candidate",
                           wraps=candidate.optimize_nclass_candidate) as call:
             result = self.optimizer.optimize(build_usecase_from_payload(deepcopy(self.request)))

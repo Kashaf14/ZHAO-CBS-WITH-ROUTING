@@ -2,6 +2,16 @@
 
 Standalone Credit-Based Shaper (CBS) optimizer service for TSN experiments. The repository contains the Zhao-based analytical solver, CBS-specific request/response adapters, an HTTP interface, and regression tests. It does **not** contain or run the OaaS Manager or OpenCNC.
 
+## Execution stages
+
+- `pre_optimization/preparation/`: request adaptation, route preparation and client-to-solver traffic-class translation.
+- `pre_optimization/validation/`: CBS-specific request checks.
+- `optimization/`: numerical CBS solver and supporting modules.
+- `post_optimization/preparation/`: restore client classes, prepare device-compatible queue values and serialize configuration/route changes.
+- `post_optimization/validation/`: reserved for future standalone response validation. Existing conversion checks remain in the response preparation modules; the service does not yet run a dedicated final validator.
+
+`cbs_service.py` orchestrates the stages in the established order. The measured execution interval remains the call to `optimizer.optimize(usecase)` only.
+
 ## Interfaces
 
 The service in `cbs_service.py` exposes:
@@ -20,7 +30,7 @@ The response adapter also retains a v1.2 conversion helper for historical compat
 - Generated route changes require compatible response validation and application by the caller. The existing Phase-1 CNC path does not establish their live applicability.
 - Numerical regression, same-model network-calculus cross-checks, and synthetic tests do not establish hardware correctness or end-to-end CNC integration.
 
-See `algorithm/cbs_nclass_candidate.py`, `cbs_route_preparation.py`, and the tests for further boundaries.
+See `optimization/cbs_nclass_candidate.py`, `pre_optimization/preparation/route_preparation.py`, and the tests for further boundaries.
 
 ## Dependencies
 

@@ -1,7 +1,7 @@
 """Focused CBS pre-optimization hardware tests (synthetic, not real CNC proof).
 
-Place in tests/test_cbs_precheck.py and run from the framework repository root:
-    python -m unittest discover -s tests -p 'test_cbs_precheck.py' -v
+Place in tests/test_pre_optimization.validation.request_validator.py and run from the framework repository root:
+    python -m unittest discover -s tests -p 'test_pre_optimization.validation.request_validator.py' -v
 
 The paper numerical regressions remain in the existing CBS test files.
 """
@@ -19,9 +19,9 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from cbs_precheck import validate_cbs_precheck
-from cbs_response_adapter import CBSResponseConversionError
-from algorithm.cbs import CBSOptimizer
+from pre_optimization.validation.request_validator import validate_cbs_precheck
+from post_optimization.preparation.response_adapter import CBSResponseConversionError
+from optimization.cbs import CBSOptimizer
 
 
 def scenario(*, target_classes=("M1",), include_m2=False, benchmark=None):
@@ -146,12 +146,12 @@ class CBSPrecheckTests(unittest.TestCase):
     def test_service_missing_best_effort_bound_rejects_before_optimizer(self):
         req, uc = scenario()
         del req["mechanisms"][0]["constraints"]
-        adapter = ModuleType("usecase_adapter")
+        adapter = ModuleType("pre_optimization.preparation.usecase_adapter")
         adapter.build_usecase_from_payload = Mock(return_value=uc)
         path = ROOT / "cbs_service.py"
         spec = importlib.util.spec_from_file_location("cbs_be_bound_service_test", path)
         service = importlib.util.module_from_spec(spec)
-        with patch.dict(sys.modules, {"usecase_adapter": adapter}):
+        with patch.dict(sys.modules, {"pre_optimization.preparation.usecase_adapter": adapter}):
             assert spec.loader is not None
             spec.loader.exec_module(service)
         service.optimizer.optimize = Mock(side_effect=AssertionError("solver was called"))
@@ -263,12 +263,12 @@ class CBSPrecheckTests(unittest.TestCase):
         # No Manager, live CNC, external TSN library, or mathematical solver runs.
         req, uc = scenario()
         capability(req, "ES1")["mechanisms"]["CBS"]["supported"] = False
-        adapter = ModuleType("usecase_adapter")
+        adapter = ModuleType("pre_optimization.preparation.usecase_adapter")
         adapter.build_usecase_from_payload = Mock(return_value=uc)
         path = ROOT / "cbs_service.py"
         spec = importlib.util.spec_from_file_location("cbs_precheck_service_test", path)
         service = importlib.util.module_from_spec(spec)
-        with patch.dict(sys.modules, {"usecase_adapter": adapter}):
+        with patch.dict(sys.modules, {"pre_optimization.preparation.usecase_adapter": adapter}):
             assert spec.loader is not None
             spec.loader.exec_module(service)
         service.optimizer.optimize = Mock(side_effect=AssertionError("solver was called"))

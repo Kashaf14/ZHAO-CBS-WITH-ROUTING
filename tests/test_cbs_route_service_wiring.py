@@ -59,21 +59,22 @@ def load_service(calls):
         calls.append(("response", deepcopy(request), deepcopy(generated_routes)))
         return {"status": "ok", "result": result}
 
-    fake_pkg = make_module("algorithm")
+    fake_pkg = make_module("optimization")
     fake_pkg.__path__ = []
     fakes = {
-        "usecase_adapter": make_module("usecase_adapter", build_usecase_from_payload=new_usecase),
-        "algorithm": fake_pkg,
-        "algorithm.cbs": make_module("algorithm.cbs", CBSOptimizer=lambda: FakeCBSOptimizer(calls)),
-        "algorithm.cbs_configuration": make_module(
-            "algorithm.cbs_configuration", prepare_cbs_configuration=prepare_configuration,
+        "pre_optimization.preparation.usecase_adapter": make_module("pre_optimization.preparation.usecase_adapter", build_usecase_from_payload=new_usecase),
+        "optimization": fake_pkg,
+        "optimization.cbs": make_module("optimization.cbs", CBSOptimizer=lambda: FakeCBSOptimizer(calls)),
+        "post_optimization.preparation.configuration_preparation": make_module(
+            "post_optimization.preparation.configuration_preparation", prepare_cbs_configuration=prepare_configuration,
             CBSResponseConversionError=conversion_error),
-        "cbs_response_adapter": make_module(
-            "cbs_response_adapter", build_cbs_response_v13=response),
-        "cbs_precheck": make_module("cbs_precheck", validate_cbs_precheck=precheck),
-        "cbs_translation_boundary": make_module(
-            "cbs_translation_boundary", prepare_cbs_solver_usecase=translation,
-            restore_client_classes_in_cbs_result=restore),
+        "post_optimization.preparation.response_adapter": make_module(
+            "post_optimization.preparation.response_adapter", build_cbs_response_v13=response),
+        "pre_optimization.validation.request_validator": make_module("pre_optimization.validation.request_validator", validate_cbs_precheck=precheck),
+        "pre_optimization.preparation.solver_usecase": make_module(
+            "pre_optimization.preparation.solver_usecase", prepare_cbs_solver_usecase=translation),
+        "post_optimization.preparation.class_restoration": make_module(
+            "post_optimization.preparation.class_restoration", restore_client_classes_in_cbs_result=restore),
     }
     sys.path.insert(0, str(ROOT))
     try:

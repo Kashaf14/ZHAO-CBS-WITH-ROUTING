@@ -20,8 +20,8 @@ import unittest
 FRAMEWORK = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(FRAMEWORK))
 
-from algorithm.cbs import CBSOptimizer  # noqa: E402
-from usecase_adapter import build_usecase_from_payload  # noqa: E402
+from optimization.cbs import CBSOptimizer  # noqa: E402
+from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload  # noqa: E402
 
 TC1 = FRAMEWORK / "tests" / "fixtures" / "cbs-paper-tc1-step17-original.json"
 
@@ -149,11 +149,11 @@ class TestM1M2TC1Candidate(unittest.TestCase):
     def test_response_adapter_rejects_missing_m2_queue_mapping(self):
         # Original TC1 request has M2 streams with PCP 4 but NO physical queue
         # mapping for PCP 4. Do not assume PCP == physical queue ID.
-        from cbs_response_adapter import (
+        from post_optimization.preparation.response_adapter import (
             CBSResponseConversionError,
             build_cbs_response_v13,
         )
-        from algorithm.cbs_configuration import prepare_cbs_configuration
+        from post_optimization.preparation.configuration_preparation import prepare_cbs_configuration
         fp = self.full_payload['forwardingPlane']
         for nc in fp['configuration']['nodeConfigs']:
             for pc in nc['portConfigs']:

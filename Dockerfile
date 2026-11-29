@@ -13,22 +13,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 COPY requirements.txt .
 RUN python -m pip install --no-cache-dir -r requirements.txt
 
-# CBS HTTP service and adapters
-COPY cbs_service.py \
-     usecase_adapter.py \
-     cbs_response_adapter.py \
-     cbs_precheck.py \
-     cbs_route_preparation.py \
-     cbs_route_response.py \
-     cbs_translation_boundary.py \
-     cbs_class_translation.py \
-     ./
-
-# Central optimizer identity and version
-COPY optimizer_metadata.py ./
-
-# CBS algorithm package
-COPY algorithm/ ./algorithm/
+# CBS HTTP service, metadata and execution-stage packages
+COPY cbs_service.py optimizer_metadata.py ./
+COPY pre_optimization/ ./pre_optimization/
+COPY optimization/ ./optimization/
+COPY post_optimization/ ./post_optimization/
 
 EXPOSE 8001
 
