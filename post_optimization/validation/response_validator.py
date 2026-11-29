@@ -1,129 +1,36 @@
-"""CBS-specific response checks, called during response preparation.
+"""Coordinate CBS response checks at the points required by preparation.
 
-Checks preserve the existing validation order and error semantics. They do not
-perform independent schedulability analysis or shared response-contract validation.
-The shared lookup helpers are also used by request validation.
-"""
+The three category modules own solution validation. Existing conversion and
+identity safeguards remain here for compatibility; shared-contract validation
+and independent verification are outside this service."""
 from __future__ import annotations
 
-import math
 from typing import Any
 from pre_optimization.preparation.class_translation import CBSClassTranslationError
+from post_optimization.validation import CBSResponseConversionError
+from post_optimization.validation import algorithm_validator, device_validator, semantic_validator
 
-
-class CBSResponseConversionError(ValueError):
-    """CBS calculations exist but cannot be converted to a valid configuration."""
+# Compatibility exports for existing request/preparation callers.
+from post_optimization.validation.algorithm_validator import (
+    validate_register_inputs, validate_zhao_priority, validate_priority_order,
+    all_deadlines_reported_satisfied, validate_link_capacity,
+)
+from post_optimization.validation.device_validator import (
+    _port_index, _mapped_egress_queue, _get_device_cbs_capabilities,
+    validate_port_speed,
+)
 
 
 def validate_idle_slope_inputs(raw_slope, caps, label):
-    """Validate raw slope, hardware support and rounding granularity."""
-    if (isinstance(raw_slope, bool) or not isinstance(raw_slope, (int, float))
-            or not math.isfinite(raw_slope) or raw_slope < 0):
-        raise CBSResponseConversionError(f"Invalid CBS idleSlope at {label}: {raw_slope!r}")
-    if caps.get("supported") is False:
-        raise CBSResponseConversionError(f"CBS is marked unsupported at {label}")
-    step = caps.get("idleSlopeGranularityBps", 1)
-    if (isinstance(step, bool) or not isinstance(step, (int, float))
-            or not math.isfinite(step) or step <= 0):
-        raise CBSResponseConversionError(f"Invalid CBS slope granularity at {label}")
-    return step
+    """Check the raw slope before returning the device rounding granularity."""
+    algorithm_validator.validate_raw_idle_slope(raw_slope, label)
+    return device_validator.validate_slope_granularity(caps, label)
 
 
 def validate_rounded_idle_slope(rounded, speed_bps, caps, label):
-    """Reject configured slopes outside link or hardware limits."""
-    if rounded >= speed_bps:
-        raise CBSResponseConversionError(f"CBS idleSlope {rounded} >= link speed at {label}")
-    limit = caps.get("maxIdleSlopeBps")
-    if limit is not None and rounded > limit:
-        raise CBSResponseConversionError(f"CBS idleSlope {rounded} exceeds hardware limit at {label}")
-
-
-def validate_register_inputs(group, idle_slope_bps, speed_bps, label, higher):
-    """Validate signed raw values, frame sizes and residual link capacity."""
-    raw = group["sharedCBS"]
-    for name in ("sendSlopeBps", "creditMinBits", "creditMaxBits"):
-        value = raw[name]
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-            raise CBSResponseConversionError(f"Invalid CBS {name} at {label}: {value!r}")
-    if raw["sendSlopeBps"] > 0 or raw["creditMinBits"] > 0 or raw["creditMaxBits"] < 0:
-        raise CBSResponseConversionError(f"Inconsistent CBS credit/slope signs at {label}")
-    frame_bits = {}
-    for key in ("maxFrameBits", "blockingFrameBits"):
-        value = group[key]
-        if (isinstance(value, bool) or not isinstance(value, (int, float))
-                or not math.isfinite(value) or value < 0 or int(value) != value):
-            raise CBSResponseConversionError(f"Invalid CBS {key} at {label}: {value!r}")
-        frame_bits[key] = int(value)
-
-    residual = speed_bps - sum(slope for slope, _ in higher)
-    if not 0 <= idle_slope_bps < residual:
-        raise CBSResponseConversionError(f"Aggregate CBS reservations exhaust link capacity at {label}")
-    return frame_bits, residual
-
-
-def validate_zhao_priority(group, label):
-    """Resolve and validate the solver's rank, including legacy labels."""
-    rank = group.get("zhaoPriorityRank")
-    if rank is None:
-        # Historical direct solver outputs still use Zhao labels.
-        cls = group["srClass"]
-        rank = int(cls[1:]) if cls in {f"M{i}" for i in range(1, 8)} else None
-    if type(rank) is not int or not 1 <= rank <= 7:
-        raise CBSResponseConversionError(f"Missing or invalid Zhao class priority at {label}")
-    return rank
-
-
-def validate_priority_order(prior, rank, speed_bps, label):
-    """Require consistent rank ordering and port speed."""
-    if prior and (rank <= prior[-1][0] or speed_bps != prior[-1][3]):
-        raise CBSResponseConversionError(f"Inconsistent CBS class order or link speed at {label}")
-
-
-def _port_index(topology: dict[str, Any]) -> dict[tuple[str, str], dict[str, Any]]:
-    index = {}
-    for node in topology["nodes"]:
-        for port in node["ports"]:
-            key = (node["name"], port["id"])
-            if key in index:
-                raise CBSResponseConversionError(f"Duplicate topology port {key}")
-            index[key] = port
-    return index
-
-
-def _mapped_egress_queue(port_cfg: dict[str, Any], pcp: int, port_label: str) -> int:
-    if port_cfg.get("pcpMappingEnabled") is not True:
-        raise CBSResponseConversionError(
-            f"Missing enabled PCP-to-queue mapping for {port_label}. "
-            f"Provide forwardingPlane.configuration.nodeConfigs[].portConfigs[] "
-            f"with pcpMappingEnabled=true and pcpConfig.trafficClassTable "
-            f"(priority={pcp}, egressQueueId=<physical queue>)."
-        )
-    table = (port_cfg.get("pcpConfig") or {}).get("trafficClassTable", [])
-    queues = {entry["egressQueueId"] for entry in table if entry.get("priority") == pcp}
-    if len(queues) != 1:
-        raise CBSResponseConversionError(
-            f"Expected one physical queue mapping for PCP {pcp} at {port_label}; "
-            f"found {len(queues)} distinct queues"
-        )
-    return next(iter(queues))
-
-
-def _get_device_cbs_capabilities(
-    request: dict[str, Any], node_id: str, port_id: str,
-) -> dict[str, Any]:
-    for device in (request.get("capabilities") or {}).get("devices", []):
-        if device.get("nodeId") != node_id:
-            continue
-        result = dict((device.get("mechanisms") or {}).get("CBS") or {})
-        override = ((device.get("ports") or {}).get(port_id) or {})
-        result.update((override.get("mechanisms") or {}).get("CBS") or {})
-        return result
-    return {}
-
-
-def all_deadlines_reported_satisfied(rows, legacy):
-    """Interpret the solver's flags without asserting independent feasibility."""
-    return bool(rows) and all(row.get("deadlineSatisfied") is True for row in rows) and legacy.get("allDeadlinesSatisfied") is True
+    """Check link capacity and device limits after rounding."""
+    algorithm_validator.validate_slope_capacity(rounded, speed_bps, label)
+    device_validator.validate_slope_hardware_limit(rounded, caps, label)
 
 
 def index_response_baseline(original):
@@ -162,62 +69,15 @@ def validate_cbs_group(request, group, topology_ports, baseline_ports,
     if group_key in seen_groups:
         raise CBSResponseConversionError(f"Duplicate CBS group {label}")
     seen_groups.add(group_key)
-    if (node_id, port_id) not in topology_ports:
-        raise CBSResponseConversionError(f"CBS result references nonexistent port {label}")
-    if not group.get("streams"):
-        raise CBSResponseConversionError(f"Empty CBS port/class group {label}")
-
-    pcps: set[int] = set()
-    for stream_id in group["streams"]:
-        stream = streams_by_id.get(stream_id)
-        if stream is None:
-            raise CBSResponseConversionError(f"Unknown stream {stream_id} in {label}")
-        if stream["definition"].get("trafficClassId") != traffic_class:
-            raise CBSResponseConversionError(f"Traffic class mismatch for {stream_id} in {label}")
-        pcp = (stream.get("configuration") or {}).get("pcp")
-        if isinstance(pcp, bool) or not isinstance(pcp, int) or not 0 <= pcp <= 7:
-            raise CBSResponseConversionError(f"Stream {stream_id} has no valid PCP")
-        pcps.add(pcp)
-    if len(pcps) != 1:
-        raise CBSResponseConversionError(
-            f"Multiple PCPs on shared CBS group {label}: {sorted(pcps)}"
-        )
-    port_cfg = baseline_ports.get((node_id, port_id))
-    if port_cfg is None:
-        raise CBSResponseConversionError(f"Missing input port config {label}")
-    queue_id = _mapped_egress_queue(port_cfg, next(iter(pcps)), label)
-    max_queues = topology_ports[(node_id, port_id)]["number_of_queues"]
-    if isinstance(queue_id, bool) or not isinstance(queue_id, int) or not 0 <= queue_id < max_queues:
-        raise CBSResponseConversionError(
-            f"Queue {queue_id} outside [0,{max_queues - 1}] at {label}"
-        )
-    queue_target = (node_id, port_id, queue_id)
-    if queue_target in seen_queue_targets:
-        raise CBSResponseConversionError(
-            f"More than one CBS class targets physical queue {node_id}/{port_id}/{queue_id}; "
-            "a combined queue-level CBS solution is required"
-        )
-    seen_queue_targets.add(queue_target)
-
-    caps = _get_device_cbs_capabilities(request, node_id, port_id)
-    supported_queues = caps.get("supportedQueues")
-    if (supported_queues is not None and queue_id not in supported_queues
-            and str(queue_id) not in supported_queues):
-        raise CBSResponseConversionError(f"Queue {queue_id} does not support CBS at {label}")
-    speed_mbps = topology_ports[(node_id, port_id)]["capabilities"]["port_speed"]
-    if (isinstance(speed_mbps, bool) or not isinstance(speed_mbps, (int, float))
-            or not math.isfinite(speed_mbps) or speed_mbps <= 0):
-        raise CBSResponseConversionError(f"Invalid link speed at {label}: {speed_mbps!r}")
-    speed_bps = int(speed_mbps * 1_000_000)
-    return node_id, port_id, traffic_class, label, port_cfg, queue_id, caps, speed_bps
+    semantic_validator.validate_resource_consistency(group, topology_ports, streams_by_id)
+    semantic_validator.validate_scope_consistency(request, group, streams_by_id)
+    return device_validator.validate_group_queue(
+        request, group, topology_ports, baseline_ports, streams_by_id,
+        seen_queue_targets, label,
+    )
 
 
-def validate_port_speed(prior_speed, speed_bps, node_id, port_id):
-    """Require a consistent link speed for all groups on the same port."""
-    if prior_speed is not None and prior_speed != speed_bps:
-        raise CBSResponseConversionError(f"Conflicting link speeds at {node_id}/{port_id}")
-
-
+# Existing mapping safeguards (not additional representative semantic checks).
 def validate_existing_queue_config(port_cfg, queue_id, label):
     """Reject duplicate queue or CBS configuration in the baseline."""
     baseline_queues = [q for q in port_cfg.get("queueConfigs", []) if q["queueId"] == queue_id]
@@ -228,61 +88,6 @@ def validate_existing_queue_config(port_cfg, queue_id, label):
     if len(baseline_cbs) > 1:
         raise CBSResponseConversionError(f"Duplicate input CBS config for {label} queue {queue_id}")
     return existing_queue, baseline_cbs
-
-
-def validate_link_capacity(configured_slopes_by_port, configured_port_speeds, baseline_ports):
-    """Check total configured CBS reservations, including untouched queues."""
-    # The physical link carries all enabled CBS queues, including unchanged
-    # non-target queues retained by this *partial* response. Checking one
-    # idleSlope at a time is insufficient after hardware-granularity rounding.
-    for (node_id, port_id), proposed in configured_slopes_by_port.items():
-        effective = dict(proposed)
-        configured_queues = baseline_ports[(node_id, port_id)].get("queueConfigs", [])
-        seen_existing_queues: set[int] = set()
-        for queue in configured_queues:
-            existing_queue_id = queue.get("queueId")
-            if (isinstance(existing_queue_id, bool) or not isinstance(existing_queue_id, int)
-                    or existing_queue_id in seen_existing_queues):
-                raise CBSResponseConversionError(
-                    f"Invalid/duplicate existing queue at {node_id}/{port_id}"
-                )
-            seen_existing_queues.add(existing_queue_id)
-            if existing_queue_id in proposed:
-                continue  # Replaced by this solution; never double-count old slope.
-
-            matching = [entry for entry in queue.get("cbs", [])
-                        if entry.get("egressQueueId") == existing_queue_id]
-            enabled = [entry for entry in matching
-                       if entry.get("adminState") == "ENABLED"]
-            if not enabled and queue.get("scheduling") != "CREDIT_BASED_SHAPER":
-                continue
-            if not enabled and matching and all(
-                entry.get("adminState") == "DISABLED" for entry in matching
-            ):
-                continue  # Explicitly disabled CBS has no active reservation.
-            if len(enabled) != 1:
-                raise CBSResponseConversionError(
-                    f"Cannot verify existing CBS reservation at "
-                    f"{node_id}/{port_id}/queue {existing_queue_id}"
-                )
-            existing_slope = enabled[0].get("adminIdleSlopeBps")
-            if (isinstance(existing_slope, bool) or not isinstance(existing_slope, int)
-                    or existing_slope < 0):
-                raise CBSResponseConversionError(
-                    f"Invalid existing CBS idleSlope at "
-                    f"{node_id}/{port_id}/queue {existing_queue_id}"
-                )
-            effective[existing_queue_id] = existing_slope
-
-        total_slope = sum(effective.values())
-        link_speed = configured_port_speeds[(node_id, port_id)]
-        # Strictly below link speed preserves capacity for lower-priority BE.
-        if total_slope >= link_speed:
-            raise CBSResponseConversionError(
-                f"Aggregate configured CBS idleSlope {total_slope} bps at "
-                f"{node_id}/{port_id} meets/exceeds link speed {link_speed} bps "
-                f"after hardware rounding (queues: {sorted(effective)})"
-            )
 
 
 def validate_nonempty_groups(seen_groups):
