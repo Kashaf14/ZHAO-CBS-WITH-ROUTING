@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 from post_optimization.preparation.response_adapter import CBSResponseConversionError, build_cbs_response_v13 as _map_response
 from post_optimization.preparation.configuration_preparation import prepare_cbs_configuration
 from optimization.cbs import CBSOptimizer
+from oaas import get_capabilities
 from optimization.cbs_m3_candidate import optimize_m1_m2_m3_candidate
 from tsn_contract_validator.response import validate_common_response
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
@@ -120,7 +121,7 @@ class TestSyntheticM3ResponseBoundary(unittest.TestCase):
         self.assertEqual(TC1.read_bytes(), self.original_bytes)
         self.assertEqual(self.original["optimizationTask"]["scope"]["trafficClasses"], ["M1"])
         self.assertEqual(len(self.original["forwardingPlane"]["streams"]), 8)
-        caps = self.optimizer.get_capabilities()
+        caps = get_capabilities()
         self.assertNotIn("trafficClasses", caps)
         self.assertIs(caps["inputRequirements"]["requiresPcp"], True)
         self.assertIs(caps["inputRequirements"]["acceptsClientTrafficClassIds"], True)

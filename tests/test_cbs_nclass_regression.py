@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from optimization.cbs import CBSOptimizer
+from oaas import get_capabilities
 import optimization.cbs_nclass_candidate as generic_module
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 from scripts.cbs_legacy_baseline_capture import (
@@ -154,7 +155,7 @@ class TestGenericDispatcherFrozenReference(unittest.TestCase):
             self.optimizer.optimize(build_usecase_from_payload(request))
 
     def test_capabilities_match_supported_operation(self):
-        caps = self.optimizer.get_capabilities()
+        caps = get_capabilities()
         self.assertNotIn("trafficClasses", caps)
         self.assertIs(caps["inputRequirements"]["requiresPcp"], True)
         self.assertIs(caps["inputRequirements"]["acceptsClientTrafficClassIds"], True)

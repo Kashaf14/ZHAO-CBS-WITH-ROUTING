@@ -30,6 +30,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from optimization.cbs import CBSOptimizer
+from oaas import get_capabilities
 from test_cbs_nclass_candidate import synth_request
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 
@@ -259,7 +260,7 @@ class TestStep22IndependentNCCrosscheck(unittest.TestCase):
 
     def test_input_fixture_unchanged(self):
         self.assertEqual(FIXTURE.read_bytes(), self.original_bytes)
-        caps = self.optimizer.get_capabilities()
+        caps = get_capabilities()
         self.assertNotIn("trafficClasses", caps)
         self.assertIs(caps["inputRequirements"]["requiresPcp"], True)
         self.assertIs(caps["inputRequirements"]["acceptsClientTrafficClassIds"], True)

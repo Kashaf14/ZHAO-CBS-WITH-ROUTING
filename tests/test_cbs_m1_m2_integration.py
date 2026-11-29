@@ -21,6 +21,7 @@ FRAMEWORK = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(FRAMEWORK))
 
 from optimization.cbs import CBSOptimizer  # noqa: E402
+from oaas import get_capabilities
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload  # noqa: E402
 
 TC1 = FRAMEWORK / "tests" / "fixtures" / "cbs-paper-tc1-step17-original.json"
@@ -120,7 +121,7 @@ class TestM1M2TC1Candidate(unittest.TestCase):
             self.assertLessEqual(row['sharedPathDelayNs'], row['deadlineNs'] + 1e-6, flow)
 
     def test_cbs_capability_advertises_client_class_support(self):
-        caps = self.optimizer.get_capabilities()
+        caps = get_capabilities()
         self.assertNotIn("trafficClasses", caps)
         self.assertIs(caps["inputRequirements"]["requiresPcp"], True)
         self.assertIs(caps["inputRequirements"]["acceptsClientTrafficClassIds"], True)

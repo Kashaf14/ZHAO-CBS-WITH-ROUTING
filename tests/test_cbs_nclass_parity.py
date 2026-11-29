@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from optimization.cbs import CBSOptimizer
+from oaas import get_capabilities
 from optimization.cbs_nclass_candidate import optimize_nclass_candidate
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 
@@ -175,7 +176,7 @@ class TestNClassNumericalParity(unittest.TestCase):
 
     def test_original_fixture_and_discovery_unchanged(self):
         self.assertEqual(TC1.read_bytes(), self.source_bytes)
-        caps = self.optimizer.get_capabilities()
+        caps = get_capabilities()
         self.assertNotIn("trafficClasses", caps)
         self.assertIs(caps["inputRequirements"]["requiresPcp"], True)
         self.assertIs(caps["inputRequirements"]["acceptsClientTrafficClassIds"], True)

@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / 'tests'))
 from post_optimization.preparation.response_adapter import CBSResponseConversionError, build_cbs_response_v13 as _map_response
 from post_optimization.preparation.configuration_preparation import prepare_cbs_configuration
 from optimization.cbs import CBSOptimizer
+from oaas import get_capabilities
 from test_cbs_nclass_candidate import synth_request
 from tsn_contract_validator.response import validate_common_response
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
@@ -182,7 +183,7 @@ class TestNClassPhysicalQueueBoundary(unittest.TestCase):
 
     def test_source_fixture_and_manager_advertisement_are_unchanged(self):
         self.assertEqual(TC1.read_bytes(), self.fixture_bytes)
-        caps = self.optimizer.get_capabilities()
+        caps = get_capabilities()
         self.assertNotIn("trafficClasses", caps)
         self.assertIs(caps["inputRequirements"]["requiresPcp"], True)
         self.assertIs(caps["inputRequirements"]["acceptsClientTrafficClassIds"], True)
