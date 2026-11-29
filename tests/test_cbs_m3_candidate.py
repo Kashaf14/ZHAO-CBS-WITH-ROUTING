@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from optimization.cbs import CBSOptimizer
+from oaas import get_capabilities
 from optimization import cbs_m3_candidate
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 
@@ -210,7 +211,7 @@ class TestBoundedSyntheticM3(unittest.TestCase):
             )
 
     def test_cbs_capability_advertises_client_class_support(self):
-        caps = self.optimizer.get_capabilities()
+        caps = get_capabilities()
         self.assertNotIn("trafficClasses", caps)
         self.assertIs(caps["inputRequirements"]["requiresPcp"], True)
         self.assertIs(caps["inputRequirements"]["acceptsClientTrafficClassIds"], True)

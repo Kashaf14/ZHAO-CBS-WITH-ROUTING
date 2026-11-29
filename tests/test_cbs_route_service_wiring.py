@@ -23,8 +23,6 @@ class FakeCBSOptimizer(StrictCBSResolver):
     name = "CBS"
     def __init__(self, calls):
         self.calls = calls
-    def get_capabilities(self):
-        return {"mechanisms": ["CBS"]}
     def optimize(self, uc):
         self.calls.append(("solve", deepcopy(uc.fixed_routes)))
         return {"optimizer": "CBS", "portClassGroups": []}
@@ -95,7 +93,25 @@ class TestCBSServiceRouteWiring(unittest.TestCase):
     def test_health_and_capabilities_delegate_to_orchestrator(self):
         svc = load_service([])
         self.assertEqual(svc.health(), {"status": "ready", "optimizer": "CBS"})
-        self.assertEqual(svc.capabilities(), {"mechanisms": ["CBS"]})
+        from optimizer_metadata import NAME, REQUIRES_ROUTES, ROUTING_ENABLED
+
+        self.assertEqual(svc.capabilities(), {
+            "name": NAME,
+            "tasks": ["configuration", "reconfiguration"],
+            "mechanisms": ["CBS"],
+            "objectives": ["latency", "bandwidth"],
+            "supportsIncremental": False,
+            "supportsReconfiguration": True,
+            "inputRequirements": {
+                "requiresPcp": True,
+                "requiresRoutes": REQUIRES_ROUTES,
+                "acceptsClientTrafficClassIds": True,
+            },
+            "routing": {
+                "supportsRouteGeneration": ROUTING_ENABLED,
+                "supportsRouteOptimization": False,
+            },
+        })
 
     def test_existing_fixed_route_uses_normal_response_path(self):
         calls=[]

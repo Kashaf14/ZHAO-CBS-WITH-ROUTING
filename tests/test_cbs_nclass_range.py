@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from optimization.cbs import CBSOptimizer
+from oaas import get_capabilities
 from optimization.cbs_priority_dependencies import priority_index
 from test_cbs_nclass_candidate import synth_request
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
@@ -156,7 +157,7 @@ class TestCBSGenericNClassRange(unittest.TestCase):
 
     def test_original_fixture_and_manager_claim_unchanged(self):
         self.assertEqual(FIXTURE.read_bytes(), self.fixture_bytes)
-        caps = self.optimizer.get_capabilities()
+        caps = get_capabilities()
         self.assertNotIn("trafficClasses", caps)
         self.assertIs(caps["inputRequirements"]["requiresPcp"], True)
         self.assertIs(caps["inputRequirements"]["acceptsClientTrafficClassIds"], True)

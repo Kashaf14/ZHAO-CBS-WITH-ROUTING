@@ -4,7 +4,7 @@ from fastapi import FastAPI, HTTPException
 from oaas import (
     CBSWorkflowError,
     health_status,
-    capabilities as optimizer_capabilities,
+    get_capabilities as optimizer_capabilities,
     optimize as run_optimization,
 )
 from optimizer_metadata import NAME, VERSION

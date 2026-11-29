@@ -7,6 +7,7 @@ import psutil
 
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 from optimization.cbs import CBSOptimizer
+from optimizer_metadata import NAME, REQUIRES_ROUTES, ROUTING_ENABLED
 from post_optimization.preparation.response_adapter import build_cbs_response_v13
 from post_optimization.validation.response_validator import (
     validate_generated_result, CBSResponseConversionError,
@@ -38,8 +39,26 @@ def health_status():
     }
 
 
-def capabilities():
-    return optimizer.get_capabilities()
+def get_capabilities():
+    return {
+        "name": NAME,
+        "tasks": ["configuration", "reconfiguration"],
+        "mechanisms": ["CBS"],
+        "objectives": ["latency", "bandwidth"],
+        "supportsIncremental": False,
+        "supportsReconfiguration": True,
+
+        "inputRequirements": {
+            "requiresPcp": True,
+            "requiresRoutes": REQUIRES_ROUTES,
+            "acceptsClientTrafficClassIds": True,
+        },
+
+        "routing": {
+            "supportsRouteGeneration": ROUTING_ENABLED,
+            "supportsRouteOptimization": False,
+        },
+    }
 
 
 def execute_optimization(usecase):

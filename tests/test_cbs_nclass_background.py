@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from optimization.cbs import CBSOptimizer
+from oaas import get_capabilities
 from optimization.cbs_nclass_candidate import optimize_nclass_candidate
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 
@@ -196,7 +197,7 @@ class TestGenericNClassBackground(unittest.TestCase):
 
     def test_original_fixture_and_manager_advertisement_unchanged(self):
         self.assertEqual(TC1.read_bytes(), self.fixture_bytes)
-        capabilities = self.optimizer.get_capabilities()
+        capabilities = get_capabilities()
 
         self.assertNotIn("trafficClasses", capabilities)
         self.assertTrue(capabilities["inputRequirements"]["requiresPcp"])
