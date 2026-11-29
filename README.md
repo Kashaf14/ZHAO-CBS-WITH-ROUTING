@@ -8,7 +8,7 @@ Standalone Credit-Based Shaper (CBS) optimizer service for TSN experiments. The 
 - `pre_optimization/validation/`: CBS-specific request checks.
 - `optimization/`: numerical CBS solver and supporting modules.
 - `post_optimization/preparation/`: restore client classes, prepare device-compatible queue values and serialize configuration/route changes.
-- `post_optimization/validation/`: `response_validator.py` coordinates the algorithm, device and two representative semantic checks (resource references and traffic-class scope). Existing mapping safeguards remain available for response preparation. The algorithm checks use solver-reported analytical deadlines; shared response-contract validation and independent schedulability validation are not performed by this service. Comprehensive semantic verification, including possible AI-assisted approaches, remains future work.
+- `post_optimization/validation/`: `response_validator.py` exposes `validate_generated_result()`, the single service entry point for algorithm, device and two representative semantic checks (resource references and traffic-class scope). It coordinates the guarded configuration preparation and checks rounded aggregate reservations before returning the prepared queues for response mapping. Existing mapping safeguards remain available for response preparation. The algorithm checks use solver-reported analytical deadlines; shared response-contract validation and independent schedulability validation are not performed by this service. Comprehensive semantic verification, including possible AI-assisted approaches, remains future work.
 
 `cbs_service.py` orchestrates the stages in the established order. The measured execution interval remains the call to `optimizer.optimize(usecase)` only.
 

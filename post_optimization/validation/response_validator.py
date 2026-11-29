@@ -1,4 +1,4 @@
-"""Coordinate CBS response checks at the points required by preparation.
+"""Orchestrate CBS solution validation and retain conversion safeguards.
 
 The three category modules own solution validation. Existing conversion and
 identity safeguards remain here for compatibility; shared-contract validation
@@ -31,6 +31,65 @@ def validate_rounded_idle_slope(rounded, speed_bps, caps, label):
     """Check link capacity and device limits after rounding."""
     algorithm_validator.validate_slope_capacity(rounded, speed_bps, label)
     device_validator.validate_slope_hardware_limit(rounded, caps, label)
+
+
+def validate_generated_result(request: dict[str, Any], legacy: dict[str, Any]) -> list:
+    """Validate the generated CBS result and return prepared physical queues.
+
+    A single entry point owns the solution-validation sequence. Device mapping
+    and numeric guards must run before conversion, while aggregate capacity
+    uses the rounded values. A no-solution result produces no configuration.
+    Conversion helpers are imported here to avoid an import cycle.
+    """
+    from post_optimization.preparation.configuration_preparation import (
+        PreparedCBSQueue, PortConfiguration, admin_idle_slope,
+    )
+
+    rows = legacy.get("sharedStreamResults") or []
+    # Algorithm: respect the solver's analytical feasibility flags.
+    if not algorithm_validator.all_deadlines_reported_satisfied(rows, legacy):
+        return []
+    original = request["forwardingPlane"]
+    topology_ports = _port_index(original["topology"])
+    baseline_ports, streams_by_id = index_response_baseline(original)
+
+    prepared: list[PreparedCBSQueue] = []
+    seen_groups: set[tuple[str, str, str]] = set()
+    seen_queue_targets: set[tuple[str, str, int]] = set()
+    # Proposed slope after hardware rounding, indexed by physical queue per port.
+    configured_slopes_by_port: dict[tuple[str, str], dict[int, int]] = {}
+    configured_port_speeds: dict[tuple[str, str], int] = {}
+    configured = PortConfiguration()
+    for group in legacy["portClassGroups"]:
+        # Semantic and device checks precede physical register preparation.
+        (node_id, port_id, traffic_class, label, port_cfg, queue_id,
+         caps, speed_bps) = validate_cbs_group(
+            request, group, topology_ports, baseline_ports, streams_by_id,
+            seen_groups, seen_queue_targets,
+        )
+        # Preparation uses the existing guarded rounding and credit calculations.
+        slope = admin_idle_slope(group["sharedCBS"]["idleSlopeBps"], speed_bps, caps, label)
+        port_key = (node_id, port_id)
+        prior_speed = configured_port_speeds.get(port_key)
+        validate_port_speed(prior_speed, speed_bps, node_id, port_id)
+        configured_port_speeds[port_key] = speed_bps
+        # seen_queue_targets above already prevents two optimized classes sharing a queue.
+        configured_slopes_by_port.setdefault(port_key, {})[queue_id] = slope
+        registers = configured.registers(group, slope, speed_bps, label)
+        prepared.append(PreparedCBSQueue(
+            node_id, port_id, traffic_class, queue_id, slope,
+            registers["sendSlopeBps"], registers["hiCreditBytes"],
+            registers["loCreditBytes"],
+        ))
+
+        validate_existing_queue_config(port_cfg, queue_id, label)
+
+    # Algorithm: check the aggregate reservation after hardware rounding.
+    algorithm_validator.validate_link_capacity(
+        configured_slopes_by_port, configured_port_speeds, baseline_ports
+    )
+    validate_nonempty_groups(seen_groups)
+    return prepared
 
 
 def index_response_baseline(original):

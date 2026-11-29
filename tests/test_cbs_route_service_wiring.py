@@ -36,7 +36,7 @@ def make_module(name, **kwargs):
     return module
 
 
-def load_service(calls):
+def load_service(calls, *, reject_result=False):
     """Import real service.py with isolated fake boundaries, no external I/O."""
     def new_usecase(request):
         return usecase(request)
@@ -50,8 +50,10 @@ def load_service(calls):
         return result
     prepared_sentinel = object()
     conversion_error = type("CBSResponseConversionError", (ValueError,), {})
-    def prepare_configuration(request, result):
-        calls.append(("configure", deepcopy(request)))
+    def validate_result(request, result):
+        calls.append(("validate_result", deepcopy(request)))
+        if reject_result:
+            raise conversion_error("Rejected generated result")
         return prepared_sentinel
     def response(request, result, *, prepared, generated_routes=None):
         if prepared is not prepared_sentinel:
@@ -65,8 +67,8 @@ def load_service(calls):
         "pre_optimization.preparation.usecase_adapter": make_module("pre_optimization.preparation.usecase_adapter", build_usecase_from_payload=new_usecase),
         "optimization": fake_pkg,
         "optimization.cbs": make_module("optimization.cbs", CBSOptimizer=lambda: FakeCBSOptimizer(calls)),
-        "post_optimization.preparation.configuration_preparation": make_module(
-            "post_optimization.preparation.configuration_preparation", prepare_cbs_configuration=prepare_configuration,
+        "post_optimization.validation.response_validator": make_module(
+            "post_optimization.validation.response_validator", validate_generated_result=validate_result,
             CBSResponseConversionError=conversion_error),
         "post_optimization.preparation.response_adapter": make_module(
             "post_optimization.preparation.response_adapter", build_cbs_response_v13=response),
@@ -96,7 +98,7 @@ class TestCBSServiceRouteWiring(unittest.TestCase):
         result=svc.optimize(request)
         self.assertEqual(result["status"], "ok")
         self.assertEqual([x[0] for x in calls],
-                         ["precheck", "translate", "solve", "restore", "configure", "response"])
+                         ["precheck", "translate", "solve", "restore", "validate_result", "response"])
         self.assertEqual(request, original)
 
     def test_missing_optimize_route_is_returned_for_cnc_application_later(self):
@@ -108,10 +110,20 @@ class TestCBSServiceRouteWiring(unittest.TestCase):
         result = svc.optimize(request)
         self.assertEqual(result["status"], "ok")
         self.assertEqual([x[0] for x in calls],
-                         ["precheck", "translate", "solve", "restore", "configure", "response"])
+                         ["precheck", "translate", "solve", "restore", "validate_result", "response"])
         self.assertEqual(calls[2][1]["f1"]["path"], HOPS)
         self.assertEqual(calls[-1][2], {"f1": HOPS})
         self.assertEqual(request, before)
+
+    def test_invalid_generated_result_prevents_response_mapping(self):
+        from fastapi import HTTPException
+        calls = []
+        svc = load_service(calls, reject_result=True)
+        with self.assertRaises(HTTPException) as failure:
+            svc.optimize(payload(routing="fixed", hops=HOPS))
+        self.assertEqual(failure.exception.detail["code"], "CBS_RESPONSE_MAPPING_FAILED")
+        self.assertEqual([x[0] for x in calls],
+                         ["precheck", "translate", "solve", "restore", "validate_result"])
 
     def test_missing_fixed_route_fails_before_solver(self):
         from fastapi import HTTPException

@@ -9,7 +9,9 @@ from fastapi import FastAPI, HTTPException
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 from optimization.cbs import CBSOptimizer
 from post_optimization.preparation.response_adapter import build_cbs_response_v13
-from post_optimization.preparation.configuration_preparation import prepare_cbs_configuration, CBSResponseConversionError
+from post_optimization.validation.response_validator import (
+    validate_generated_result, CBSResponseConversionError,
+)
 from pre_optimization.validation.request_validator import validate_cbs_request
 from pre_optimization.preparation.route_preparation import prepare_cbs_routes, CBSRoutePreparationError
 from pre_optimization.preparation.solver_usecase import prepare_cbs_solver_usecase
@@ -133,7 +135,7 @@ def optimize(payload: dict):
             # Restore client class IDs before the existing response adapter
             # validates each portClassGroups.srClass against the input request.
             result = restore_client_classes_in_cbs_result(result, mapping)
-            prepared = prepare_cbs_configuration(payload, result)
+            prepared = validate_generated_result(payload, result)
             return build_cbs_response_v13(
                 payload, result, prepared=prepared, generated_routes=generated_routes,
             )
