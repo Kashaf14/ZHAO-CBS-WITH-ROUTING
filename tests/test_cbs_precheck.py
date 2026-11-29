@@ -152,9 +152,11 @@ class CBSPrecheckTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("cbs_be_bound_service_test", path)
         service = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, {"pre_optimization.preparation.usecase_adapter": adapter}):
+            sys.modules.pop("oaas", None)
             assert spec.loader is not None
             spec.loader.exec_module(service)
-        service.optimizer.optimize = Mock(side_effect=AssertionError("solver was called"))
+            workflow = sys.modules["oaas"]
+        workflow.optimizer.optimize = Mock(side_effect=AssertionError("solver was called"))
         with patch.dict(os.environ, {"CBS_BENCHMARK_EGRESS_PORT": ""}):
             try:
                 service.optimize(deepcopy(req))
@@ -164,7 +166,7 @@ class CBSPrecheckTests(unittest.TestCase):
                 self.assertIn("maxBestEffortFrameSizeBytes", exc.detail["message"])
             else:
                 self.fail("Expected early HTTP 422 rejection")
-        service.optimizer.optimize.assert_not_called()
+        workflow.optimizer.optimize.assert_not_called()
 
     def test_explicit_false_rejects(self):
         req, uc = scenario()
@@ -269,9 +271,11 @@ class CBSPrecheckTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("cbs_precheck_service_test", path)
         service = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, {"pre_optimization.preparation.usecase_adapter": adapter}):
+            sys.modules.pop("oaas", None)
             assert spec.loader is not None
             spec.loader.exec_module(service)
-        service.optimizer.optimize = Mock(side_effect=AssertionError("solver was called"))
+            workflow = sys.modules["oaas"]
+        workflow.optimizer.optimize = Mock(side_effect=AssertionError("solver was called"))
         with patch.dict(os.environ, {"CBS_BENCHMARK_EGRESS_PORT": ""}):
             try:
                 service.optimize(deepcopy(req))
@@ -280,7 +284,7 @@ class CBSPrecheckTests(unittest.TestCase):
                 self.assertEqual(exc.detail["code"], "CBS_PRECHECK_FAILED")
             else:
                 self.fail("Expected early HTTP 422 rejection")
-        service.optimizer.optimize.assert_not_called()
+        workflow.optimizer.optimize.assert_not_called()
 
 
 if __name__ == "__main__":

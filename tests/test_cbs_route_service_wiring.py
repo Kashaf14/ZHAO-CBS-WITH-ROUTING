@@ -81,6 +81,8 @@ def load_service(calls, *, reject_result=False):
     sys.path.insert(0, str(ROOT))
     try:
         with patch.dict(sys.modules, fakes):
+            # Force a fresh orchestrator for each isolated service import.
+            sys.modules.pop("oaas", None)
             spec = importlib.util.spec_from_file_location("_route_service_local_test", SERVICE)
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
@@ -90,6 +92,11 @@ def load_service(calls, *, reject_result=False):
 
 
 class TestCBSServiceRouteWiring(unittest.TestCase):
+    def test_health_and_capabilities_delegate_to_orchestrator(self):
+        svc = load_service([])
+        self.assertEqual(svc.health(), {"status": "ready", "optimizer": "CBS"})
+        self.assertEqual(svc.capabilities(), {"mechanisms": ["CBS"]})
+
     def test_existing_fixed_route_uses_normal_response_path(self):
         calls=[]
         svc=load_service(calls)
