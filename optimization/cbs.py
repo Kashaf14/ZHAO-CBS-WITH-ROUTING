@@ -992,12 +992,5 @@ class CBSOptimizer:
         The N-class candidate checks its analytical preconditions. CBS service
         adapters handle request translation and physical-queue compatibility.
         """
-        print(
-            "[CBS.py] Received stream classes:",
-            [(s.get("name"), s.get("srClass")) for s in usecase.streams],
-            "| Target classes:",
-            getattr(usecase, "target_traffic_classes", None),
-            flush=True,
-        )
         from .cbs_nclass_candidate import optimize_nclass_candidate
         return optimize_nclass_candidate(self, usecase)
