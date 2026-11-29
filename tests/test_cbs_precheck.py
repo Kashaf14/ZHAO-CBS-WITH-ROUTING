@@ -19,7 +19,7 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from pre_optimization.validation.request_validator import validate_cbs_precheck
+from pre_optimization.validation.request_validator import validate_cbs_request
 from post_optimization.preparation.response_adapter import CBSResponseConversionError
 from optimization.cbs import CBSOptimizer
 
@@ -113,7 +113,7 @@ class CBSPrecheckTests(unittest.TestCase):
         self.optimizer = CBSOptimizer()
 
     def check(self, request, usecase):
-        return validate_cbs_precheck(request, usecase, self.optimizer)
+        return validate_cbs_request(request, usecase, self.optimizer)
 
     def test_supported_targeted_ports_pass(self):
         self.check(*scenario())

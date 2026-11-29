@@ -70,7 +70,7 @@ def load_service(calls):
             CBSResponseConversionError=conversion_error),
         "post_optimization.preparation.response_adapter": make_module(
             "post_optimization.preparation.response_adapter", build_cbs_response_v13=response),
-        "pre_optimization.validation.request_validator": make_module("pre_optimization.validation.request_validator", validate_cbs_precheck=precheck),
+        "pre_optimization.validation.request_validator": make_module("pre_optimization.validation.request_validator", validate_cbs_request=precheck),
         "pre_optimization.preparation.solver_usecase": make_module(
             "pre_optimization.preparation.solver_usecase", prepare_cbs_solver_usecase=translation),
         "post_optimization.preparation.class_restoration": make_module(

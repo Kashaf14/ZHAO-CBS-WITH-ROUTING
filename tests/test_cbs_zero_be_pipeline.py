@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 from optimization.cbs import CBSOptimizer
 from post_optimization.preparation.configuration_preparation import prepare_cbs_configuration
-from pre_optimization.validation.request_validator import validate_cbs_precheck
+from pre_optimization.validation.request_validator import validate_cbs_request
 from post_optimization.preparation.response_adapter import build_cbs_response_v13
 from pre_optimization.preparation.route_preparation import prepare_cbs_routes
 from pre_optimization.preparation.solver_usecase import prepare_cbs_solver_usecase
@@ -40,7 +40,7 @@ class TestZeroBEPipeline(unittest.TestCase):
         self.assertTrue(all(s["beMaxFrameSize"] == be_bytes for s in uc.streams))
         uc.cbs_benchmark_output_port = ("SW1", "P5")
         routes = prepare_cbs_routes(request, uc, optimizer)
-        validate_cbs_precheck(request, uc, optimizer)
+        validate_cbs_request(request, uc, optimizer)
         mapping = prepare_cbs_solver_usecase(request, uc, optimizer)
         raw = optimizer.optimize(uc)
         self.assertTrue(raw["allDeadlinesSatisfied"])

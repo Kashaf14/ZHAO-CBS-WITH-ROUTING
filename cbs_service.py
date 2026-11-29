@@ -10,7 +10,7 @@ from pre_optimization.preparation.usecase_adapter import build_usecase_from_payl
 from optimization.cbs import CBSOptimizer
 from post_optimization.preparation.response_adapter import build_cbs_response_v13
 from post_optimization.preparation.configuration_preparation import prepare_cbs_configuration, CBSResponseConversionError
-from pre_optimization.validation.request_validator import validate_cbs_precheck
+from pre_optimization.validation.request_validator import validate_cbs_request
 from pre_optimization.preparation.route_preparation import prepare_cbs_routes, CBSRoutePreparationError
 from pre_optimization.preparation.solver_usecase import prepare_cbs_solver_usecase
 from post_optimization.preparation.class_restoration import restore_client_classes_in_cbs_result
@@ -73,7 +73,7 @@ def optimize(payload: dict):
 
         # Reject hardware-inapplicable CBS requests before numerical work.
         try:
-            validate_cbs_precheck(payload, usecase, optimizer)
+            validate_cbs_request(payload, usecase, optimizer)
         except (CBSResponseConversionError, ValueError, KeyError, TypeError, IndexError) as exc:
             raise HTTPException(
                 status_code=422,
