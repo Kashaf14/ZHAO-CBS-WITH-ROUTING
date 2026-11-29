@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from cbs_route_response import generated_route_change_sets
+from post_optimization.preparation.route_response import generated_route_change_sets
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "add_stream_captured_request.json"
 

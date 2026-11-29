@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from algorithm.cbs_priority_dependencies import (
+from optimization.cbs_priority_dependencies import (
     higher_priority_for_port, priority_index,
 )
 

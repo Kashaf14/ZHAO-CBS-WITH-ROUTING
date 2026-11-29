@@ -16,10 +16,10 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from algorithm.cbs import CBSOptimizer
-from algorithm.cbs_nclass_candidate import optimize_nclass_candidate
-from algorithm.cbs_priority_dependencies import priority_index
-from usecase_adapter import build_usecase_from_payload
+from optimization.cbs import CBSOptimizer
+from optimization.cbs_nclass_candidate import optimize_nclass_candidate
+from optimization.cbs_priority_dependencies import priority_index
+from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 
 TC1 = ROOT / "tests" / "fixtures" / "cbs-paper-tc1-step17-original.json"
 

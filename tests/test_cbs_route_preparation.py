@@ -12,7 +12,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from cbs_route_preparation import (  # noqa: E402
+from pre_optimization.preparation.route_preparation import (  # noqa: E402
     CBSRoutePreparationError, prepare_cbs_routes,
 )
 
@@ -209,7 +209,7 @@ class TestCBSRoutePreparation(unittest.TestCase):
 
     def test_generated_route_can_be_parsed_by_actual_cbs_optimizer(self):
         try:
-            from algorithm.cbs import CBSOptimizer
+            from optimization.cbs import CBSOptimizer
         except ImportError:
             self.skipTest("Full CBS optimizer package unavailable in isolated patch workspace")
         req = payload()

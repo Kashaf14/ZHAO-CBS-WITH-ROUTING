@@ -3,10 +3,10 @@ import unittest
 from copy import deepcopy
 from unittest.mock import patch
 
-from algorithm.cbs_configuration import (
+from post_optimization.preparation.configuration_preparation import (
     CBSResponseConversionError, prepare_cbs_configuration,
 )
-from cbs_response_adapter import build_cbs_response_v13
+from post_optimization.preparation.response_adapter import build_cbs_response_v13
 
 
 def fixture():
@@ -58,8 +58,8 @@ class TestConfigurationPipeline(unittest.TestCase):
         prepared = prepare_cbs_configuration(request, legacy)
         self.assertEqual([q.hi_credit_bytes for q in prepared], [153, 239])
         # Once prepared, mapping must not invoke either mathematical routine.
-        with patch("algorithm.cbs_configuration.admin_idle_slope", side_effect=AssertionError("recalculated slope")), \
-             patch("algorithm.cbs_configuration.configured_registers", side_effect=AssertionError("recalculated credit")):
+        with patch("post_optimization.preparation.configuration_preparation.admin_idle_slope", side_effect=AssertionError("recalculated slope")), \
+             patch("post_optimization.preparation.configuration_preparation.configured_registers", side_effect=AssertionError("recalculated credit")):
             response = build_cbs_response_v13(request, legacy, prepared=prepared)
         queues = response["solution"]["changes"]["configuration"]["nodeConfigs"][0]["portConfigs"][0]["queueConfigs"]
         self.assertEqual([q["cbs"][0]["hiCreditBytes"] for q in queues], [153, 239])

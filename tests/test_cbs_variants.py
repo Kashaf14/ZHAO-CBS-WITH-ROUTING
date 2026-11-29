@@ -7,7 +7,7 @@ from test_cbs_route_preparation import (
     payload,
     usecase,
 )
-from cbs_route_preparation import (
+from pre_optimization.preparation.route_preparation import (
     CBSRoutePreparationError,
     prepare_cbs_routes,
 )
@@ -19,7 +19,7 @@ class TestCBSVariants(unittest.TestCase):
     def setUp(self):
         self.optimizer = StrictCBSResolver()
 
-    @patch("cbs_route_preparation.ROUTING_ENABLED", False)
+    @patch("pre_optimization.preparation.route_preparation.ROUTING_ENABLED", False)
     def test_zhao_cbs_accepts_fixed_routes(self):
         request = payload(routing="fixed", hops=HOPS)
         result = prepare_cbs_routes(
@@ -27,7 +27,7 @@ class TestCBSVariants(unittest.TestCase):
         )
         self.assertEqual(result, {})
 
-    @patch("cbs_route_preparation.ROUTING_ENABLED", False)
+    @patch("pre_optimization.preparation.route_preparation.ROUTING_ENABLED", False)
     def test_zhao_cbs_rejects_missing_routes(self):
         request = payload(routing="fixed")
         with self.assertRaises(CBSRoutePreparationError):
@@ -35,7 +35,7 @@ class TestCBSVariants(unittest.TestCase):
                 request, usecase(request), self.optimizer
             )
 
-    @patch("cbs_route_preparation.ROUTING_ENABLED", False)
+    @patch("pre_optimization.preparation.route_preparation.ROUTING_ENABLED", False)
     def test_zhao_cbs_rejects_routing_optimization(self):
         request = payload(routing="optimize")
         with self.assertRaises(CBSRoutePreparationError):
@@ -43,7 +43,7 @@ class TestCBSVariants(unittest.TestCase):
                 request, usecase(request), self.optimizer
             )
 
-    @patch("cbs_route_preparation.ROUTING_ENABLED", True)
+    @patch("pre_optimization.preparation.route_preparation.ROUTING_ENABLED", True)
     def test_zhao_cbs_routing_generates_routes(self):
         request = payload(routing="optimize")
         result = prepare_cbs_routes(
@@ -51,7 +51,7 @@ class TestCBSVariants(unittest.TestCase):
         )
         self.assertEqual(result["f1"], HOPS)
 
-    @patch("cbs_route_preparation.ROUTING_ENABLED", True)
+    @patch("pre_optimization.preparation.route_preparation.ROUTING_ENABLED", True)
     def test_zhao_cbs_routing_accepts_fixed_routes(self):
         request = payload(routing="fixed", hops=HOPS)
         result = prepare_cbs_routes(

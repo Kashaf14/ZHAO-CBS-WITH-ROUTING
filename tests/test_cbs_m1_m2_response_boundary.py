@@ -22,10 +22,10 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from algorithm.cbs import CBSOptimizer
-from usecase_adapter import build_usecase_from_payload
-from cbs_response_adapter import build_cbs_response_v13 as _map_response
-from algorithm.cbs_configuration import prepare_cbs_configuration
+from optimization.cbs import CBSOptimizer
+from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
+from post_optimization.preparation.response_adapter import build_cbs_response_v13 as _map_response
+from post_optimization.preparation.configuration_preparation import prepare_cbs_configuration
 from tsn_contract_validator.response import validate_common_response
 
 TC1 = ROOT / "tests" / "fixtures" / "cbs-paper-tc1-step17-original.json"

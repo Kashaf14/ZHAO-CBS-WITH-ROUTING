@@ -24,10 +24,10 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
 
-from algorithm.cbs import CBSOptimizer
-import algorithm.cbs_nclass_candidate as generic_module
-import algorithm.cbs_m3_candidate as old_m3_module
-from usecase_adapter import build_usecase_from_payload
+from optimization.cbs import CBSOptimizer
+import optimization.cbs_nclass_candidate as generic_module
+import optimization.cbs_m3_candidate as old_m3_module
+from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 from test_cbs_nclass_parity import make_request
 from test_cbs_nclass_background import append_m3
 
@@ -137,7 +137,7 @@ def main():
         raise RuntimeError(f"STOP: baseline already exists; refusing overwrite: {OUT}")
     fixture_raw = FIXTURE.read_bytes()
     original = json.loads(fixture_raw)
-    cbs_source = ROOT / "algorithm" / "cbs.py"
+    cbs_source = ROOT / "optimization" / "cbs.py"
     optimizer = CBSOptimizer()
     if optimizer.get_capabilities().get("trafficClasses") != ["M1"]:
         raise RuntimeError("STOP: Manager capability is not M1-only")

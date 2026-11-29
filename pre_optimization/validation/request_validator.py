@@ -6,13 +6,13 @@ Calculated idleSlope, credits, rounding and total reserved capacity remain respo
 
 from collections import defaultdict
 
-from algorithm.cbs_configuration import (
+from post_optimization.preparation.configuration_preparation import (
     CBSResponseConversionError,
     _get_device_cbs_capabilities,
     _mapped_egress_queue,
     _port_index,
 )
-from algorithm.cbs_nclass_candidate import _cbs_egress_context
+from optimization.cbs_nclass_candidate import _cbs_egress_context
 
 def validate_cbs_precheck(request: dict, usecase, optimizer) -> None:
     """Reject a complete request if any required CBS output queue is inapplicable.

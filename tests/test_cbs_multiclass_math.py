@@ -7,7 +7,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from algorithm.cbs_multiclass_math import (  # noqa: E402
+from optimization.cbs_multiclass_math import (  # noqa: E402
     HigherPriorityClass,
     calculate_class_cbs,
 )

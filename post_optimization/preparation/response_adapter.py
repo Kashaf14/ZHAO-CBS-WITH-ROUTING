@@ -12,11 +12,11 @@ from __future__ import annotations
 import os
 from copy import deepcopy
 
-from cbs_route_response import generated_route_change_sets
+from post_optimization.preparation.route_response import generated_route_change_sets
 from typing import Any
 from optimizer_metadata import OPTIMIZER_ID, NAME, VERSION
 
-from algorithm.cbs_configuration import (
+from post_optimization.preparation.configuration_preparation import (
     CBSResponseConversionError, PreparedCBSQueue,
 )
 

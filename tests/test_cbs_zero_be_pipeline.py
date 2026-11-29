@@ -14,17 +14,16 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from algorithm.cbs import CBSOptimizer
-from algorithm.cbs_configuration import prepare_cbs_configuration
-from cbs_precheck import validate_cbs_precheck
-from cbs_response_adapter import build_cbs_response_v13
-from cbs_route_preparation import prepare_cbs_routes
-from cbs_translation_boundary import (
-    prepare_cbs_solver_usecase, restore_client_classes_in_cbs_result,
-)
+from optimization.cbs import CBSOptimizer
+from post_optimization.preparation.configuration_preparation import prepare_cbs_configuration
+from pre_optimization.validation.request_validator import validate_cbs_precheck
+from post_optimization.preparation.response_adapter import build_cbs_response_v13
+from pre_optimization.preparation.route_preparation import prepare_cbs_routes
+from pre_optimization.preparation.solver_usecase import prepare_cbs_solver_usecase
+from post_optimization.preparation.class_restoration import restore_client_classes_in_cbs_result
 from tsn_contract_validator.request import validate_optimizer_request
 from tsn_contract_validator.response import validate_common_response
-from usecase_adapter import build_usecase_from_payload
+from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 
 TC2 = ROOT / "paper-comparison" / "zhao_tc2_tc3_tc4_requests" / "TC2" / "zhao-tc2-period-1000us.json"
 

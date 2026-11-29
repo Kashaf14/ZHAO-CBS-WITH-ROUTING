@@ -12,9 +12,9 @@ sys.path.insert(0, str(ROOT))
 
 # Supply the same egress helper interface used by the real N-class solver.
 # This isolates the adapter wiring without substituting a numerical solve.
-package = types.ModuleType("algorithm")
+package = types.ModuleType("optimization")
 package.__path__ = []
-solver = types.ModuleType("algorithm.cbs_nclass_candidate")
+solver = types.ModuleType("optimization.cbs_nclass_candidate")
 
 def resolve_egress(optimizer, stream, usecase):
     return {"egressPorts": [
@@ -25,16 +25,16 @@ def resolve_egress(optimizer, stream, usecase):
 solver._cbs_egress_context = resolve_egress
 # Import the adapter under a scoped stub without polluting other test modules.
 with patch.dict(sys.modules, {
-    "algorithm": package,
-    "algorithm.cbs_nclass_candidate": solver,
+    "optimization": package,
+    "optimization.cbs_nclass_candidate": solver,
 }):
-    source = ROOT / "cbs_translation_boundary.py"
+    source = ROOT / "pre_optimization/preparation/solver_usecase.py"
     spec = importlib.util.spec_from_file_location("cbs_translation_boundary_isolated", source)
     boundary = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(boundary)
 CBSClassTranslationError = boundary.CBSClassTranslationError
 prepare_cbs_solver_usecase = boundary.prepare_cbs_solver_usecase
-restore_client_classes_in_cbs_result = boundary.restore_client_classes_in_cbs_result
+from post_optimization.preparation.class_restoration import restore_client_classes_in_cbs_result
 
 
 def request():

@@ -6,16 +6,14 @@ from threading import Lock
 import psutil
 from fastapi import FastAPI, HTTPException
 
-from usecase_adapter import build_usecase_from_payload
-from algorithm.cbs import CBSOptimizer
-from cbs_response_adapter import build_cbs_response_v13
-from algorithm.cbs_configuration import prepare_cbs_configuration, CBSResponseConversionError
-from cbs_precheck import validate_cbs_precheck
-from cbs_route_preparation import prepare_cbs_routes, CBSRoutePreparationError
-from cbs_translation_boundary import (
-    prepare_cbs_solver_usecase,
-    restore_client_classes_in_cbs_result,
-)
+from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
+from optimization.cbs import CBSOptimizer
+from post_optimization.preparation.response_adapter import build_cbs_response_v13
+from post_optimization.preparation.configuration_preparation import prepare_cbs_configuration, CBSResponseConversionError
+from pre_optimization.validation.request_validator import validate_cbs_precheck
+from pre_optimization.preparation.route_preparation import prepare_cbs_routes, CBSRoutePreparationError
+from pre_optimization.preparation.solver_usecase import prepare_cbs_solver_usecase
+from post_optimization.preparation.class_restoration import restore_client_classes_in_cbs_result
 from optimizer_metadata import NAME, VERSION
 
 app = FastAPI(title=NAME, version=VERSION)

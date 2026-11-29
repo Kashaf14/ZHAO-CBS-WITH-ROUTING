@@ -20,12 +20,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'tests'))
 
-from cbs_response_adapter import CBSResponseConversionError, build_cbs_response_v13 as _map_response
-from algorithm.cbs_configuration import prepare_cbs_configuration
-from algorithm.cbs import CBSOptimizer
+from post_optimization.preparation.response_adapter import CBSResponseConversionError, build_cbs_response_v13 as _map_response
+from post_optimization.preparation.configuration_preparation import prepare_cbs_configuration
+from optimization.cbs import CBSOptimizer
 from test_cbs_nclass_candidate import synth_request
 from tsn_contract_validator.response import validate_common_response
-from usecase_adapter import build_usecase_from_payload
+from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 
 TC1 = ROOT / "tests" / "fixtures" / "cbs-paper-tc1-step17-original.json"
 

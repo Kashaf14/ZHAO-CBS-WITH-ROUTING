@@ -8,8 +8,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from cbs_route_response import generated_route_changes
-from cbs_response_adapter import build_cbs_response_v13
+from post_optimization.preparation.route_response import generated_route_changes
+from post_optimization.preparation.response_adapter import build_cbs_response_v13
 
 
 HOPS = [{"hopNumber": 0, "bridgeId": "SW1", "ingressPortId": "P1", "egressPortId": "P2"}]
@@ -55,7 +55,7 @@ class TestCBSRouteResponse(unittest.TestCase):
     def test_response_contains_sparse_path_delta_and_application_unverified_warning(self):
         payload = request()
         numerical = fake_numerical()
-        with patch("cbs_response_adapter._partial_changes_from_result", return_value={}) as calc:
+        with patch("post_optimization.preparation.response_adapter._partial_changes_from_result", return_value={}) as calc:
             result = build_cbs_response_v13(payload, numerical, prepared=[],
                                             generated_routes={"logical-f1": HOPS})
         calc.assert_called_once()

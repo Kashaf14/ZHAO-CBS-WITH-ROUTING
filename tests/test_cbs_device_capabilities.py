@@ -12,7 +12,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from algorithm.cbs_configuration import (
+from post_optimization.preparation.configuration_preparation import (
     _get_device_cbs_capabilities,
     admin_idle_slope as _admin_idle_slope,
     CBSResponseConversionError,

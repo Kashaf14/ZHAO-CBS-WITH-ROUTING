@@ -3,7 +3,7 @@ import unittest
 from fractions import Fraction
 from math import ceil
 
-from algorithm.cbs_configuration import (
+from post_optimization.preparation.configuration_preparation import (
     CBSResponseConversionError, PortConfiguration, admin_idle_slope,
 )
 

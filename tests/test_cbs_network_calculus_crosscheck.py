@@ -29,9 +29,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from algorithm.cbs import CBSOptimizer
+from optimization.cbs import CBSOptimizer
 from test_cbs_nclass_candidate import synth_request
-from usecase_adapter import build_usecase_from_payload
+from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 
 FIXTURE = ROOT / "tests" / "fixtures" / "cbs-paper-tc1-step17-original.json"
 NS = 1_000_000_000.0
