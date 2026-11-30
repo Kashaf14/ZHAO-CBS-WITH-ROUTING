@@ -269,7 +269,7 @@ def _extract_legacy_tas_configuration(forwarding_plane: dict[str, Any]) -> dict[
     return {"ports": ports} if ports else None
 
 
-def _build_contract_v1_2_usecase(payload: dict[str, Any]) -> Usecase:
+def _build_contract_usecase(payload: dict[str, Any]) -> Usecase:
     forwarding_plane = payload["forwardingPlane"]
     topology = forwarding_plane["topology"]
     applications = _applications_by_id(payload)
@@ -393,6 +393,6 @@ def build_usecase_from_payload(payload: dict[str, Any]) -> Usecase:
         raise TypeError("Optimizer payload must be a JSON object.")
 
     if payload.get("schemaVersion") == "1.4" and "forwardingPlane" in payload:
-        return _build_contract_v1_2_usecase(payload)
+        return _build_contract_usecase(payload)
 
     return _build_legacy_usecase(payload)
