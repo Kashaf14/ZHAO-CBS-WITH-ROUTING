@@ -304,5 +304,33 @@ class TestStandalonePathFallback(unittest.TestCase):
         self.assertEqual(find_path([], "ES1", "ES1"), ["ES1"])
 
 
+class TestSharedRouting(unittest.TestCase):
+    def test_returns_physical_links_and_preserves_first_parallel_link(self):
+        from routing import shortest_route
+
+        parallel = link("alternate", "ES1", "e3", "SW1", "s3")
+        for ordered in ([parallel] + LINKS, LINKS + [parallel]):
+            path, physical = shortest_route(ordered, "ES1", "ES2")
+            self.assertEqual(path, ["ES1", "SW1", "ES2"])
+            self.assertEqual(physical, [ordered[0], LINKS[1]])
+
+    def test_unreachable_and_identical_endpoints(self):
+        from routing import shortest_route
+
+        self.assertIsNone(shortest_route(LINKS, "ES2", "ES1"))
+        self.assertEqual(shortest_route([], "ES1", "ES1"), (["ES1"], []))
+
+    def test_solver_fallback_returns_selected_physical_links(self):
+        from optimization.cbs import CBSOptimizer
+
+        parallel = link("alternate", "ES1", "e3", "SW1", "s3")
+        stream = {"name": "f1", "tlkrPssblPlcmnt": ["ES1"],
+                  "lstnsrPssblPlcmnt": [["ES2"]]}
+        self.assertEqual(
+            CBSOptimizer().resolve_stream_path(stream, [parallel] + LINKS),
+            (["ES1", "SW1", "ES2"], [parallel, LINKS[1]]),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -14,7 +14,7 @@ COPY requirements.txt .
 RUN python -m pip install --no-cache-dir -r requirements.txt
 
 # CBS HTTP service, metadata and execution-stage packages
-COPY cbs_service.py oaas.py optimizer_metadata.py ./
+COPY cbs_service.py oaas.py optimizer_metadata.py routing.py ./
 COPY pre_optimization/ ./pre_optimization/
 COPY optimization/ ./optimization/
 COPY post_optimization/ ./post_optimization/

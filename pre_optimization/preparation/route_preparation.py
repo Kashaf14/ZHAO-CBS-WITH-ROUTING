@@ -11,7 +11,7 @@ need to be returned/applied; a usecase-local route is not a CNC route update.
 """
 from __future__ import annotations
 
-import networkx as nx
+from routing import shortest_route
 from optimizer_metadata import ROUTING_ENABLED
 from copy import deepcopy
 
@@ -43,11 +43,10 @@ def _provided_hops(stream_model: dict, listener: str, stream_id: str):
 def _shortest_bridge_route(links: list[dict], node_types: dict[str, str],
                            talker: str, listener: str, stream_id: str) -> list[dict]:
     """Stable shortest-hop route using *directed port-level* links only."""
-    graph = nx.DiGraph()
-    graph.add_nodes_from(sorted(
+    eligible_nodes = {
         name for name, kind in node_types.items()
         if kind == "BRIDGE" or name in (talker, listener)
-    ))
+    }
     physical_links = set()
     for link in links:
         try:
@@ -65,33 +64,27 @@ def _shortest_bridge_route(links: list[dict], node_types: dict[str, str],
         physical_links.add(edge)
         if source not in node_types or dest not in node_types:
             raise CBSRoutePreparationError(f"{stream_id}: topology link references unknown node")
-    for link in sorted(links, key=lambda link: (
-        link["sourceNode"], link["destNode"], link["sourcePort"],
-        link["destPort"], str(link.get("id", "")),
-    )):
-        source, dest = link["sourceNode"], link["destNode"]
-        if source not in graph or dest not in graph:
-            continue
-        if source == talker and dest == listener:
-            continue
-        # Keep the first physical link under the existing port tie-break rule.
-        if not graph.has_edge(source, dest):
-            graph.add_edge(source, dest, link=link)
-
-    path = nx.single_source_shortest_path(graph, talker).get(listener)
-    if path is None:
+    eligible_links = sorted(
+        (link for link in links
+         if link["sourceNode"] in eligible_nodes
+         and link["destNode"] in eligible_nodes
+         and (link["sourceNode"], link["destNode"]) != (talker, listener)),
+        key=lambda link: (
+            link["sourceNode"], link["destNode"], link["sourcePort"],
+            link["destPort"], str(link.get("id", "")),
+        ),
+    )
+    result = shortest_route(eligible_links, talker, listener)
+    if result is None:
         raise CBSRoutePreparationError(
             f"{stream_id}: no directed bridge route from {talker} to {listener}"
         )
+    path, route_links = result
     if len(path) < 3:
         raise CBSRoutePreparationError(
             f"{stream_id}: direct end-station path is outside current CBS adapter scope"
         )
 
-    route_links = [
-        graph[source][dest]["link"]
-        for source, dest in zip(path, path[1:])
-    ]
     return [
         {
             "hopNumber": i,
