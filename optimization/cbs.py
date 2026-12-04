@@ -1,8 +1,5 @@
-from .topology import (
-    find_path,
-    get_path_links,
-    build_egress_ports
-)
+from .topology import build_egress_ports
+from routing import shortest_route
 from optimizer_metadata import NAME
 
 class CBSOptimizer:
@@ -17,14 +14,14 @@ class CBSOptimizer:
 
         # No fixed routing: optimizer determines the path.
         if fixed_routes is None or stream_id not in fixed_routes:
-            path = find_path(links, talker, listener)
+            route = shortest_route(links, talker, listener)
 
-            if not path:
+            if route is None:
                 raise ValueError(
                     f"No path found for {stream_id}: {talker} -> {listener}"
                 )
 
-            return path, get_path_links(links, path)
+            return route
 
         configuration = fixed_routes[stream_id]
 

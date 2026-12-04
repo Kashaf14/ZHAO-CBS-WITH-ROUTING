@@ -1,4 +1,4 @@
-import networkx as nx
+from routing import shortest_route
 
 
 def build_egress_ports(path_links):
@@ -17,31 +17,6 @@ def build_egress_ports(path_links):
 
 
 def find_path(links, start, end):
-    """Legacy standalone fallback; preserve input-order tie-breaking."""
-    graph = nx.DiGraph()
-    graph.add_node(start)
-    graph.add_edges_from(
-        (link["sourceNode"], link["destNode"]) for link in links
-    )
-    return nx.single_source_shortest_path(graph, start).get(end)
-
-
-def get_path_links(links, path):
-
-    path_links = []
-
-    for i in range(len(path) - 1):
-
-        source = path[i]
-        destination = path[i + 1]
-
-        for link in links:
-
-            if (
-                link["sourceNode"] == source
-                and link["destNode"] == destination
-            ):
-                path_links.append(link)
-                break
-
-    return path_links
+    """Compatibility helper for callers that only need the node path."""
+    result = shortest_route(links, start, end)
+    return result[0] if result is not None else None
