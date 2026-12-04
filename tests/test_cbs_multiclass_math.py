@@ -8,6 +8,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from optimization.cbs_multiclass_math import (  # noqa: E402
+    CBSCapacityError,
     HigherPriorityClass,
     calculate_class_cbs,
 )
@@ -90,6 +91,37 @@ class TestZhaoPerClassCBS(unittest.TestCase):
                 own_max_frame_bits=800, lower_priority_max_frame_bits=800,
                 link_speed_bps=100_000_000,
             )
+
+    def test_capacity_error_includes_port_class_and_remaining_capacity(self):
+        with self.assertRaises(CBSCapacityError) as failure:
+            calculate_class_cbs(
+                x_ns=0, y_bits=8100, local_deadline_ns=100_000,
+                own_max_frame_bits=800, lower_priority_max_frame_bits=0,
+                link_speed_bps=100_000_000,
+                higher_priority_classes=(HigherPriorityClass(20_000_000, 1000),),
+                port_class=("SW1", "P5", "M2"),
+            )
+        self.assertEqual(failure.exception.solver_class, "M2")
+        message = str(failure.exception)
+        for expected in (
+            "reaches link capacity", "nodeId='SW1'", "egressPortId='P5'",
+            "solverTrafficClass='M2'", "calculatedIdleSlope=90 Mbps",
+            "availableLinkCapacity=80 Mbps", "physicalLinkCapacity=100 Mbps",
+            "higherPriorityReservations=20 Mbps", "requiredLocalDeadline=100000 ns",
+        ):
+            self.assertIn(expected, message)
+
+    def test_capacity_equality_still_rejected_without_context(self):
+        with self.assertRaises(CBSCapacityError) as failure:
+            calculate_class_cbs(
+                x_ns=0, y_bits=100_000_000, local_deadline_ns=1_000_000_000,
+                own_max_frame_bits=800, lower_priority_max_frame_bits=0,
+                link_speed_bps=100_000_000,
+            )
+        self.assertIsNone(failure.exception.solver_class)
+        self.assertIn("calculatedIdleSlope=100 Mbps", str(failure.exception))
+        self.assertIn("availableLinkCapacity=100 Mbps", str(failure.exception))
+        self.assertNotIn("nodeId=", str(failure.exception))
 
     def test_rejects_invalid_units_and_nan(self):
         for case in (float("nan"), float("inf"), -1, True):

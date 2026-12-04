@@ -93,6 +93,8 @@ class TestPriorityWiring(unittest.TestCase):
         sizes = {len(call.kwargs["higher_priority_classes"])
                  for call in math_spy.call_args_list}
         self.assertEqual(sizes, {0, 1})
+        contexts = {call.kwargs["port_class"] for call in math_spy.call_args_list}
+        self.assertEqual(contexts, {(node, port, cls) for cls, node, port in group_map})
 
 
 if __name__ == "__main__":

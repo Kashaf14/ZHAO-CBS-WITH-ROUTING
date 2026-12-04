@@ -131,6 +131,7 @@ def _calculate_m3(optimizer, usecase, higher_result):
                     lower_priority_max_frame_bits=group["blockingFrameBits"],
                     link_speed_bps=group["linkSpeedBps"],
                     higher_priority_classes=higher,
+                    port_class=(group["node"], group["port"], group["srClass"]),
                 )
                 solutions.append((param.idle_slope_bps, x_ns, y_bits, param))
             slope, x_ns, y_bits, chosen = max(solutions, key=lambda s: s[0])

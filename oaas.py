@@ -7,6 +7,7 @@ import psutil
 
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 from optimization.cbs import CBSOptimizer
+from optimization.cbs_multiclass_math import CBSCapacityError
 from optimizer_metadata import NAME, REQUIRES_ROUTES, ROUTING_ENABLED
 from post_optimization.preparation.response_adapter import build_cbs_response_v13
 from post_optimization.validation.response_validator import (
@@ -61,7 +62,7 @@ def get_capabilities():
     }
 
 
-def execute_optimization(usecase):
+def execute_optimization(usecase, class_mapping=None):
     """Measure only the numerical solver, preserving the established KPI boundary."""
     process = psutil.Process()
     memory_before = process.memory_info().rss
@@ -71,11 +72,20 @@ def execute_optimization(usecase):
     try:
         result = optimizer.optimize(usecase)
     except ValueError as exc:
+        message = str(exc)
+        if isinstance(exc, CBSCapacityError) and exc.solver_class is not None:
+            client_class = next(
+                (client for client, solver in (class_mapping or {}).items()
+                 if solver == exc.solver_class),
+                None,
+            )
+            if client_class is not None:
+                message += f", clientTrafficClass={client_class!r}"
         raise CBSWorkflowError(
             status_code=400,
             detail={
                 "code": "OPTIMIZATION_FAILED",
-                "message": str(exc)
+                "message": message
             }
         ) from exc
 
@@ -155,7 +165,7 @@ def optimize(payload: dict):
             ) from exc
 
         # Numerical optimization only; preparation and validation are excluded.
-        result = execute_optimization(usecase)
+        result = execute_optimization(usecase, mapping)
 
         # generated routes are included in changes field of the optimization response.
         # using these changes is the responsibility of the consumer.
