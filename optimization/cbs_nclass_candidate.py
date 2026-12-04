@@ -233,6 +233,7 @@ def _solve_class(optimizer, cls, usecase, all_contexts, previously_solved):
                     lower_priority_max_frame_bits=group["blockingFrameBits"],
                     link_speed_bps=group["linkSpeedBps"],
                     higher_priority_classes=hp,
+                    port_class=(group["node"], group["port"], group["srClass"]),
                 )
                 solutions.append((parameters.idle_slope_bps, x_ns, y_bits, parameters))
             slope, _, _, chosen = max(solutions, key=lambda row: row[0])

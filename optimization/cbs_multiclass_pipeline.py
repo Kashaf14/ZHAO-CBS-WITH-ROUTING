@@ -147,6 +147,7 @@ def _calculate_m2(optimizer, usecase, m1_result):
                     lower_priority_max_frame_bits=group["blockingFrameBits"],
                     link_speed_bps=group["linkSpeedBps"],
                     higher_priority_classes=hp,
+                    port_class=(group["node"], group["port"], group["srClass"]),
                 )
                 solutions.append((solution.idle_slope_bps, x_ns, y_bits, solution))
             slope, x_ns, y_bits, chosen = max(solutions, key=lambda v: v[0])

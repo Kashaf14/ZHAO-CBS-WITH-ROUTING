@@ -14,6 +14,7 @@ import unittest
 from unittest.mock import patch
 
 from test_cbs_route_preparation import HOPS, StrictCBSResolver, payload, usecase
+from optimization import cbs_multiclass_math
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVICE = ROOT / "cbs_service.py"
@@ -64,6 +65,7 @@ def load_service(calls, *, reject_result=False):
     fakes = {
         "pre_optimization.preparation.usecase_adapter": make_module("pre_optimization.preparation.usecase_adapter", build_usecase_from_payload=new_usecase),
         "optimization": fake_pkg,
+        "optimization.cbs_multiclass_math": cbs_multiclass_math,
         "optimization.cbs": make_module("optimization.cbs", CBSOptimizer=lambda: FakeCBSOptimizer(calls)),
         "post_optimization.validation.response_validator": make_module(
             "post_optimization.validation.response_validator", validate_generated_result=validate_result,
@@ -147,6 +149,34 @@ class TestCBSServiceRouteWiring(unittest.TestCase):
         self.assertEqual(failure.exception.detail["code"], "CBS_RESPONSE_MAPPING_FAILED")
         self.assertEqual([x[0] for x in calls],
                          ["precheck", "translate", "solve", "restore", "validate_result"])
+
+    def test_capacity_failure_reaches_http_with_original_client_class(self):
+        from fastapi import HTTPException
+
+        calls = []
+        svc = load_service(calls)
+
+        def reject_capacity(self, uc):
+            cbs_multiclass_math.calculate_class_cbs(
+                x_ns=0, y_bits=100_000_000, local_deadline_ns=1_000_000_000,
+                own_max_frame_bits=800, lower_priority_max_frame_bits=0,
+                link_speed_bps=100_000_000, port_class=("SW1", "P5", "M1"),
+            )
+
+        with patch.object(FakeCBSOptimizer, "optimize", reject_capacity):
+            with self.assertRaises(HTTPException) as failure:
+                svc.optimize(payload(routing="fixed", hops=HOPS))
+        self.assertEqual(failure.exception.status_code, 400)
+        self.assertEqual(failure.exception.detail["code"], "OPTIMIZATION_FAILED")
+        message = failure.exception.detail["message"]
+        self.assertIn("nodeId='SW1'", message)
+        self.assertIn("egressPortId='P5'", message)
+        self.assertIn("solverTrafficClass='M1'", message)
+        self.assertIn("clientTrafficClass='critical'", message)
+        self.assertIn("calculatedIdleSlope=100 Mbps", message)
+        self.assertIn("availableLinkCapacity=100 Mbps", message)
+        self.assertIn("requiredLocalDeadline=1000000000 ns", message)
+        self.assertEqual([x[0] for x in calls], ["precheck", "translate"])
 
     def test_missing_fixed_route_fails_before_solver(self):
         from fastapi import HTTPException
