@@ -254,5 +254,55 @@ class TestCBSRoutePreparation(unittest.TestCase):
         self.assertEqual(generated["f1"], HOPS)
 
 
+    def test_parallel_links_keep_existing_port_tie_break(self):
+        from pre_optimization.preparation.route_preparation import _shortest_bridge_route
+
+        links = [
+            link("parallel-in", "ES1", "z1", "SW1", "z2"),
+            link("parallel-out", "SW1", "z3", "ES2", "z4"),
+        ] + LINKS
+        node_types = {"ES1": "END_STATION", "SW1": "BRIDGE", "ES2": "END_STATION"}
+        for ordered in (links, list(reversed(links))):
+            self.assertEqual(
+                _shortest_bridge_route(ordered, node_types, "ES1", "ES2", "f1"),
+                HOPS,
+            )
+
+    def test_shortest_route_ignores_end_station_transit(self):
+        req = payload()
+        req["forwardingPlane"]["topology"]["nodes"].extend([
+            {"name": "ES3", "type": "END_STATION"},
+            {"name": "SW2", "type": "BRIDGE"},
+        ])
+        links = [
+            link("a", "ES1", "e1", "ES3", "x1"),
+            link("b", "ES3", "x2", "ES2", "e2"),
+            link("c", "ES1", "e1", "SW1", "s1"),
+            link("d", "SW1", "s2", "SW2", "t1"),
+            link("e", "SW2", "t2", "ES2", "e2"),
+        ]
+        _, generated = self.run_case(req, links=links)
+        self.assertEqual([hop["bridgeId"] for hop in generated["f1"]], ["SW1", "SW2"])
+
+
+class TestStandalonePathFallback(unittest.TestCase):
+    def test_preserves_input_order_for_equal_length_paths(self):
+        from optimization.topology import find_path
+
+        links = [
+            link("a", "ES1", "e3", "SW2", "a1"),
+            link("b", "SW2", "a2", "ES2", "e4"),
+        ] + LINKS
+        self.assertEqual(find_path(links, "ES1", "ES2"), ["ES1", "SW2", "ES2"])
+        self.assertEqual(find_path(list(reversed(links)), "ES1", "ES2"),
+                         ["ES1", "SW1", "ES2"])
+
+    def test_no_path_and_identical_endpoints(self):
+        from optimization.topology import find_path
+
+        self.assertIsNone(find_path(LINKS, "ES2", "ES1"))
+        self.assertEqual(find_path([], "ES1", "ES1"), ["ES1"])
+
+
 if __name__ == "__main__":
     unittest.main()
