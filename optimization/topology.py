@@ -1,4 +1,4 @@
-from collections import deque
+import networkx as nx
 
 
 def build_egress_ports(path_links):
@@ -17,37 +17,13 @@ def build_egress_ports(path_links):
 
 
 def find_path(links, start, end):
-
-    queue = [(start, [start])]
-    visited = set()
-
-    while queue:
-
-        node, path = queue.pop(0)
-
-        if node == end:
-            return path
-
-        if node in visited:
-            continue
-
-        visited.add(node)
-
-        for link in links:
-
-            if link["sourceNode"] == node:
-
-                next_node = link["destNode"]
-
-                if next_node not in visited:
-                    queue.append(
-                        (
-                            next_node,
-                            path + [next_node]
-                        )
-                    )
-
-    return None
+    """Legacy standalone fallback; preserve input-order tie-breaking."""
+    graph = nx.DiGraph()
+    graph.add_node(start)
+    graph.add_edges_from(
+        (link["sourceNode"], link["destNode"]) for link in links
+    )
+    return nx.single_source_shortest_path(graph, start).get(end)
 
 
 def get_path_links(links, path):

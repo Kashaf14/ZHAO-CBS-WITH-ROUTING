@@ -11,7 +11,7 @@ need to be returned/applied; a usecase-local route is not a CNC route update.
 """
 from __future__ import annotations
 
-from collections import deque
+import networkx as nx
 from optimizer_metadata import ROUTING_ENABLED
 from copy import deepcopy
 
@@ -43,7 +43,11 @@ def _provided_hops(stream_model: dict, listener: str, stream_id: str):
 def _shortest_bridge_route(links: list[dict], node_types: dict[str, str],
                            talker: str, listener: str, stream_id: str) -> list[dict]:
     """Stable shortest-hop route using *directed port-level* links only."""
-    adjacency: dict[str, list[dict]] = {}
+    graph = nx.DiGraph()
+    graph.add_nodes_from(sorted(
+        name for name, kind in node_types.items()
+        if kind == "BRIDGE" or name in (talker, listener)
+    ))
     physical_links = set()
     for link in links:
         try:
@@ -61,49 +65,42 @@ def _shortest_bridge_route(links: list[dict], node_types: dict[str, str],
         physical_links.add(edge)
         if source not in node_types or dest not in node_types:
             raise CBSRoutePreparationError(f"{stream_id}: topology link references unknown node")
-        adjacency.setdefault(source, []).append(link)
+    for link in sorted(links, key=lambda link: (
+        link["sourceNode"], link["destNode"], link["sourcePort"],
+        link["destPort"], str(link.get("id", "")),
+    )):
+        source, dest = link["sourceNode"], link["destNode"]
+        if source not in graph or dest not in graph:
+            continue
+        if source == talker and dest == listener:
+            continue
+        # Keep the first physical link under the existing port tie-break rule.
+        if not graph.has_edge(source, dest):
+            graph.add_edge(source, dest, link=link)
 
-    for edges in adjacency.values():
-        edges.sort(key=lambda link: (
-            link["destNode"], link["sourcePort"], link["destPort"],
-            str(link.get("id", "")),
-        ))
+    path = nx.single_source_shortest_path(graph, talker).get(listener)
+    if path is None:
+        raise CBSRoutePreparationError(
+            f"{stream_id}: no directed bridge route from {talker} to {listener}"
+        )
+    if len(path) < 3:
+        raise CBSRoutePreparationError(
+            f"{stream_id}: direct end-station path is outside current CBS adapter scope"
+        )
 
-    queue = deque([(talker, [])])
-    visited = {talker}
-    while queue:
-        node, route_links = queue.popleft()
-        if node == listener:
-            if len(route_links) < 2:
-                raise CBSRoutePreparationError(
-                    f"{stream_id}: direct end-station path is outside current CBS adapter scope"
-                )
-            return [
-                {
-                    "hopNumber": i,
-                    "bridgeId": outgoing["sourceNode"],
-                    "ingressPortId": incoming["destPort"],
-                    "egressPortId": outgoing["sourcePort"],
-                }
-                for i, (incoming, outgoing) in enumerate(zip(route_links, route_links[1:]))
-            ]
-
-        for link in adjacency.get(node, []):
-            nxt = link["destNode"]
-            if nxt in visited:
-                continue
-            # A direct end-station hop cannot be represented as a CBS StreamHop.
-            # Keep searching for a supported path through one or more bridges.
-            if node == talker and nxt == listener:
-                continue
-            if nxt != listener and node_types[nxt] != "BRIDGE":
-                continue
-            visited.add(nxt)
-            queue.append((nxt, route_links + [link]))
-
-    raise CBSRoutePreparationError(
-        f"{stream_id}: no directed bridge route from {talker} to {listener}"
-    )
+    route_links = [
+        graph[source][dest]["link"]
+        for source, dest in zip(path, path[1:])
+    ]
+    return [
+        {
+            "hopNumber": i,
+            "bridgeId": outgoing["sourceNode"],
+            "ingressPortId": incoming["destPort"],
+            "egressPortId": outgoing["sourcePort"],
+        }
+        for i, (incoming, outgoing) in enumerate(zip(route_links, route_links[1:]))
+    ]
 
 
 def prepare_cbs_routes(request: dict, usecase, optimizer) -> dict[str, list[dict]]:
