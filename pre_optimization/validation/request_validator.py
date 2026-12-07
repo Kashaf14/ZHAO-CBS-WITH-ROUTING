@@ -15,7 +15,10 @@ from post_optimization.preparation.configuration_preparation import (
 
 from optimization.cbs_nclass_candidate import _cbs_egress_context
 
-
+from pre_optimization.validation.deadline_feasibility import (
+    CBSDeadlineInfeasibleError,
+    find_deadline_violation,
+)
 def validate_cbs_constraints(request: dict) -> None:
     """Validate required CBS algorithm-specific constraints."""
 
@@ -81,7 +84,9 @@ def index_port_configurations(request: dict) -> dict:
     return config_ports
 
 
-def collect_target_egress_groups(usecase, optimizer) -> dict:
+def collect_target_egress_groups(
+    usecase, optimizer, *, fixed_stream_ids
+) -> dict:
     """Validate targeted streams and collect their egress groups.
 
     Groups are identified by:
@@ -100,10 +105,10 @@ def collect_target_egress_groups(usecase, optimizer) -> dict:
         )
 
     group_pcps = defaultdict(set)
-
+    deadline_violations = []
     for stream in usecase.streams:
         traffic_class = stream["srClass"]
-
+        #Check only streams within the requested optimization scope.
         if traffic_class not in targets:
             continue
 
@@ -135,6 +140,17 @@ def collect_target_egress_groups(usecase, optimizer) -> dict:
                 f"{stream['name']}"
             )
 
+        if (
+            stream["name"] in fixed_stream_ids # checking only routes that cannot be changed.
+            and getattr(usecase, "cbs_benchmark_output_port", None) is None  # Skiping single-port benchmark experiments.
+        ):
+            violation = find_deadline_violation(
+                stream, context["egressPorts"]
+            )
+
+            if violation is not None:
+                deadline_violations.append(violation)
+
         for egress in context["egressPorts"]:
             group_key = (
                 egress["node"],
@@ -143,6 +159,9 @@ def collect_target_egress_groups(usecase, optimizer) -> dict:
             )
 
             group_pcps[group_key].add(pcp)
+
+    if deadline_violations:
+        raise CBSDeadlineInfeasibleError(deadline_violations)
 
     if not group_pcps:
         raise CBSResponseConversionError(
@@ -300,7 +319,19 @@ def validate_cbs_request(request: dict, usecase, optimizer) -> None:
     config_ports = index_port_configurations(request)
 
     # 3: Validate streams and collect targeted egress groups.
-    group_pcps = collect_target_egress_groups(usecase, optimizer)
+    fixed_stream_ids = {
+        stream["definition"]["id"]
+        for stream in request["forwardingPlane"]["streams"]
+        if stream.get("change") != "remove" # ignore streams marked for removal.
+        and (stream.get("decisionVariables") or {}).get("routing") # Excluding streams that may use alternative route
+        in ("fixed", "preserve")
+    }
+
+    group_pcps = collect_target_egress_groups(
+        usecase,
+        optimizer,
+        fixed_stream_ids=fixed_stream_ids,
+    )
 
     # 4: Validate physical queues and hardware capabilities.
     queues_per_port = validate_egress_queues(

@@ -18,6 +18,13 @@ from pre_optimization.preparation.route_preparation import prepare_cbs_routes, C
 from pre_optimization.preparation.solver_usecase import prepare_cbs_solver_usecase
 from post_optimization.preparation.class_restoration import restore_client_classes_in_cbs_result
 
+from pre_optimization.validation.deadline_feasibility import (
+    CBSDeadlineInfeasibleError,
+)
+
+from post_optimization.preparation.infeasibility_response import (
+    build_deadline_infeasible_response,
+)
 class CBSWorkflowError(Exception):
     """A workflow rejection translated into the existing HTTP error at the boundary."""
 
@@ -142,9 +149,15 @@ def optimize(payload: dict):
                 detail={"code": "CBS_ROUTE_PREPARATION_FAILED", "message": str(exc)},
             ) from exc
 
-        # Reject hardware-inapplicable CBS requests before numerical work.
+        # Reject hardware-inapplicable or infeasible CBS requests before numerical work.
         try:
             validate_cbs_request(payload, usecase, optimizer)
+        except CBSDeadlineInfeasibleError as exc:
+            # Return proven infeasibility without running the solver.
+            return build_deadline_infeasible_response(
+                payload, exc.violations
+            )
+
         except (CBSResponseConversionError, ValueError, KeyError, TypeError, IndexError) as exc:
             raise CBSWorkflowError(
                 status_code=422,

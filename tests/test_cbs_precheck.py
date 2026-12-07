@@ -22,7 +22,9 @@ sys.path.insert(0, str(ROOT))
 from pre_optimization.validation.request_validator import validate_cbs_request
 from post_optimization.preparation.response_adapter import CBSResponseConversionError
 from optimization.cbs import CBSOptimizer
-
+from pre_optimization.validation.deadline_feasibility import (
+    CBSDeadlineInfeasibleError,
+)
 
 def scenario(*, target_classes=("M1",), include_m2=False, benchmark=None):
     links = [
@@ -33,12 +35,12 @@ def scenario(*, target_classes=("M1",), include_m2=False, benchmark=None):
     ]
     streams = [{
         "name": "f1", "srClass": "M1", "pcp": 5, "maxFrameSize": 100,
-        "tlkrPssblPlcmnt": ["ES1"], "lstnsrPssblPlcmnt": [["ES2"]],
+        "tlkrPssblPlcmnt": ["ES1"], "lstnsrPssblPlcmnt": [["ES2"]],"maxLatency": 1_000_000_000
     }]
     if include_m2:
         streams.append({
             "name": "f2", "srClass": "M2", "pcp": 3, "maxFrameSize": 100,
-            "tlkrPssblPlcmnt": ["ES1"], "lstnsrPssblPlcmnt": [["ES2"]],
+            "tlkrPssblPlcmnt": ["ES1"], "lstnsrPssblPlcmnt": [["ES2"]],"maxLatency": 1_000_000_000
         })
     usecase = SimpleNamespace(
         streams=streams,
@@ -286,6 +288,110 @@ class CBSPrecheckTests(unittest.TestCase):
                 self.fail("Expected early HTTP 422 rejection")
         workflow.optimizer.optimize.assert_not_called()
 
+    def test_impossible_deadline_rejected(self):
+        req, uc = scenario()
+        uc.streams[0]["maxLatency"] = 1000
+
+        with self.assertRaises(CBSDeadlineInfeasibleError) as exc:
+            self.check(req, uc)
+
+        self.assertEqual(
+            exc.exception.violations[0]["minimumLatencyBoundNs"],
+            8000,
+        )
+
+    def test_multiple_class_deadline_violations(self):
+        req, uc = scenario(
+            include_m2=True,
+            target_classes=("M1", "M2"),
+        )
+
+        for stream in uc.streams:
+            stream["maxLatency"] = 1000
+
+        with self.assertRaises(CBSDeadlineInfeasibleError) as exc:
+            self.check(req, uc)
+
+        self.assertEqual(len(exc.exception.violations), 2)
+
+        self.assertEqual(
+            {
+                v["trafficClassId"]
+                for v in exc.exception.violations
+            },
+            {"M1", "M2"},
+        )
+
+
+
+    def test_deadline_infeasibility_response(self):
+        req, uc = scenario()
+        uc.streams[0]["maxLatency"] = 1000
+
+        original_request = deepcopy(req)
+
+        # Stub only the Usecase construction.
+        adapter = ModuleType(
+            "pre_optimization.preparation.usecase_adapter"
+        )
+        adapter.build_usecase_from_payload = Mock(return_value=uc)
+
+        path = ROOT / "cbs_service.py"
+        spec = importlib.util.spec_from_file_location(
+            "cbs_deadline_service_test", path
+        )
+        service = importlib.util.module_from_spec(spec)
+
+        with patch.dict(sys.modules, {
+            "pre_optimization.preparation.usecase_adapter": adapter
+        }):
+            sys.modules.pop("oaas", None)
+            spec.loader.exec_module(service)
+            workflow = sys.modules["oaas"]
+
+        # The numerical solver must not run.
+        workflow.optimizer.optimize = Mock(
+            side_effect=AssertionError("Solver was called")
+        )
+
+        with patch.dict(os.environ, {
+            "CBS_BENCHMARK_EGRESS_PORT": ""
+        }):
+            result = service.optimize(req)
+
+        # Verify the standardized response.
+        self.assertEqual(result["schemaVersion"], "1.3")
+        self.assertEqual(result["status"], "noSolutionFound")
+        self.assertIsNone(result["solution"])
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(result["kpis"], {})
+
+        outcome = result["outcome"]
+
+        self.assertEqual(outcome["feasibility"], "infeasible")
+        self.assertEqual(
+            outcome["terminationReason"], "infeasibilityProven"
+        )
+        self.assertEqual(outcome["deadlineStatus"], "violated")
+        self.assertFalse(outcome["configurationChanged"])
+
+        self.assertEqual(
+            result["warnings"][0]["code"],
+            "DEADLINE_INFEASIBLE",
+        )
+
+        # Verify the affected stream and deadline.
+        violations = outcome["details"]["deadlineViolations"]
+
+        self.assertEqual(len(violations), 1)
+        self.assertEqual(violations[0]["streamId"], "f1")
+        self.assertEqual(violations[0]["trafficClassId"], "M1")
+        self.assertEqual(violations[0]["requestedDeadlineNs"], 1000)
+        self.assertEqual(violations[0]["minimumLatencyBoundNs"], 8000)
+
+        # Verify that the solver and request remain untouched.
+        workflow.optimizer.optimize.assert_not_called()
+        self.assertEqual(req, original_request)
 
 if __name__ == "__main__":
     unittest.main()
