@@ -25,6 +25,14 @@ from pre_optimization.validation.deadline_feasibility import (
 from post_optimization.preparation.infeasibility_response import (
     build_deadline_infeasible_response,
 )
+
+from pre_optimization.validation.capacity_feasibility import (
+    CBSPhysicalCapacityError,
+)
+
+from post_optimization.preparation.infeasibility_response import (
+    build_capacity_no_solution_response,
+)
 class CBSWorkflowError(Exception):
     """A workflow rejection translated into the existing HTTP error at the boundary."""
 
@@ -80,22 +88,38 @@ def execute_optimization(usecase, class_mapping=None):
         result = optimizer.optimize(usecase)
     except ValueError as exc:
         message = str(exc)
-        if isinstance(exc, CBSCapacityError) and exc.solver_class is not None:
-            client_class = next(
-                (client for client, solver in (class_mapping or {}).items()
-                 if solver == exc.solver_class),
-                None,
-            )
-            if client_class is not None:
-                message += f", clientTrafficClass={client_class!r}"
-        raise CBSWorkflowError(
-            status_code=400,
-            detail={
-                "code": "OPTIMIZATION_FAILED",
-                "message": message
-            }
-        ) from exc
 
+        if isinstance(exc, CBSCapacityError):
+
+            # Preserve the original client traffic class.
+            if exc.solver_class is not None:
+                client_class = next(
+                    (
+                        client
+                        for client, solver in (class_mapping or {}).items()
+                        if solver == exc.solver_class
+                    ),
+                    None,
+                )
+
+                if client_class is not None:
+                    message += f", clientTrafficClass={client_class!r}"
+
+            # Preserve the solver rejection and continue KPI collection.
+            result = {
+                "capacityRejection": message,
+            }
+
+        else:
+            # Keep other optimization failures unchanged.
+            raise CBSWorkflowError(
+                status_code=400,
+                detail={
+                    "code": "OPTIMIZATION_FAILED",
+                    "message": message,
+                },
+            ) from exc
+    
     execution_time = time.perf_counter() - start_time
     cpu_after = process.cpu_times()
     memory_after = process.memory_info().rss
@@ -158,6 +182,16 @@ def optimize(payload: dict):
                 payload, exc.violations
             )
 
+        except CBSPhysicalCapacityError as exc:
+            # Return proven physical overload without running the solver.
+            return build_capacity_no_solution_response(
+                payload,
+                proven=True,
+                details={
+                    "capacityViolations": exc.violations,
+                },
+            )
+
         except (CBSResponseConversionError, ValueError, KeyError, TypeError, IndexError) as exc:
             raise CBSWorkflowError(
                 status_code=422,
@@ -179,6 +213,18 @@ def optimize(payload: dict):
 
         # Numerical optimization only; preparation and validation are excluded.
         result = execute_optimization(usecase, mapping)
+
+        # Report reservation failure without claiming proven infeasibility.
+        if "capacityRejection" in result:
+            return build_capacity_no_solution_response(
+                payload,
+                proven=False,
+                details={
+                    "reservationFailure": result["capacityRejection"],
+                },
+                kpis=result["kpis"],
+            )
+
 
         # generated routes are included in changes field of the optimization response.
         # using these changes is the responsibility of the consumer.

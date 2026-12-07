@@ -67,3 +67,64 @@ def build_deadline_infeasible_response(request, violations):
         ],
         "errors": [],
     }
+
+
+def build_capacity_no_solution_response(
+    request,
+    *,
+    proven,
+    details,
+    kpis=None,
+):
+    meta = request["forwardingPlane"].get("metadata") or {}
+
+    baseline = (
+        {
+            "modelId": meta["modelId"],
+            "revision": meta["revision"],
+        }
+        if "modelId" in meta and "revision" in meta
+        else None
+    )
+
+    # Distinguish proven overload from solver limitations.
+    if proven:
+        code = "PHYSICAL_CAPACITY_INFEASIBLE"
+        message = "Declared traffic exceeds physical link capacity."
+    else:
+        code = "CBS_RESERVATION_LIMIT"
+        message = (
+            "The calculated CBS reservation exceeds or reaches "
+            "available capacity. Overall infeasibility is not proven."
+        )
+
+    return {
+        "schemaVersion": "1.3",
+        "optimizer": {
+            "id": OPTIMIZER_ID,
+            "name": NAME,
+            "version": VERSION,
+            "type": "analytical",
+        },
+        "optimizedAgainst": baseline,
+        "status": "noSolutionFound",
+        "solution": None,
+        "outcome": {
+            "feasibility": "infeasible" if proven else "unknown",
+            "optimality": "notApplicable" if proven else "notProven",
+            "terminationReason": (
+                "infeasibilityProven" if proven else "completed"
+            ),
+            "deadlineStatus": "unknown",
+            "configurationChanged": False,
+            "details": details,
+        },
+        "kpis": kpis or {},
+        "warnings": [
+            {
+                "code": code,
+                "message": message,
+            }
+        ],
+        "errors": [],
+    }

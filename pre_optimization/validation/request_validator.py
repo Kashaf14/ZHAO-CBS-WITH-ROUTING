@@ -19,6 +19,9 @@ from pre_optimization.validation.deadline_feasibility import (
     CBSDeadlineInfeasibleError,
     find_deadline_violation,
 )
+from pre_optimization.validation.capacity_feasibility import (
+    validate_physical_capacity,
+)
 def validate_cbs_constraints(request: dict) -> None:
     """Validate required CBS algorithm-specific constraints."""
 
@@ -343,4 +346,7 @@ def validate_cbs_request(request: dict, usecase, optimizer) -> None:
 
     # 5: Validate the number of targeted CBS queues.
     validate_queue_capacity(request, queues_per_port)
+
+    # Check physical link capacity before numerical optimization.
+    validate_physical_capacity(request, usecase, optimizer)
 
