@@ -23,7 +23,7 @@ from pre_optimization.validation.deadline_feasibility import (
 )
 
 from post_optimization.preparation.infeasibility_response import (
-    build_deadline_infeasible_response,
+    build_deadline_infeasible_response, add_incomplete_deadline_diagnostics,
 )
 
 from pre_optimization.validation.capacity_feasibility import (
@@ -175,21 +175,22 @@ def optimize(payload: dict):
 
         # Reject hardware-inapplicable or infeasible CBS requests before numerical work.
         try:
-            validate_cbs_request(payload, usecase, optimizer)
+            incomplete_checks = validate_cbs_request(payload, usecase, optimizer)
         except CBSDeadlineInfeasibleError as exc:
             # Return proven infeasibility without running the solver.
-            return build_deadline_infeasible_response(
-                payload, exc.violations
+            return add_incomplete_deadline_diagnostics(
+                build_deadline_infeasible_response(payload, exc.violations),
+                exc.incomplete_checks,
             )
 
         except CBSPhysicalCapacityError as exc:
             # Return proven physical overload without running the solver.
-            return build_capacity_no_solution_response(
-                payload,
-                proven=True,
-                details={
-                    "capacityViolations": exc.violations,
-                },
+            return add_incomplete_deadline_diagnostics(
+                build_capacity_no_solution_response(
+                    payload, proven=True,
+                    details={"capacityViolations": exc.violations},
+                ),
+                getattr(exc, "incomplete_checks", []),
             )
 
         except (CBSResponseConversionError, ValueError, KeyError, TypeError, IndexError) as exc:
@@ -216,13 +217,13 @@ def optimize(payload: dict):
 
         # Report reservation failure without claiming proven infeasibility.
         if "capacityRejection" in result:
-            return build_capacity_no_solution_response(
-                payload,
-                proven=False,
-                details={
-                    "reservationFailure": result["capacityRejection"],
-                },
-                kpis=result["kpis"],
+            return add_incomplete_deadline_diagnostics(
+                build_capacity_no_solution_response(
+                    payload, proven=False,
+                    details={"reservationFailure": result["capacityRejection"]},
+                    kpis=result["kpis"],
+                ),
+                incomplete_checks,
             )
 
 
@@ -233,8 +234,11 @@ def optimize(payload: dict):
             # validates each portClassGroups.srClass against the input request.
             result = restore_client_classes_in_cbs_result(result, mapping)
             prepared = validate_generated_result(payload, result)
-            return build_cbs_response_v13(
-                payload, result, prepared=prepared, generated_routes=generated_routes,
+            return add_incomplete_deadline_diagnostics(
+                build_cbs_response_v13(
+                    payload, result, prepared=prepared, generated_routes=generated_routes,
+                ),
+                incomplete_checks,
             )
         except (CBSResponseConversionError, ValueError) as exc:
             raise CBSWorkflowError(
