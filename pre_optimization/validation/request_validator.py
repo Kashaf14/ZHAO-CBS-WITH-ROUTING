@@ -17,10 +17,10 @@ from optimization.cbs_nclass_candidate import _cbs_egress_context
 
 from pre_optimization.validation.deadline_feasibility import (
     CBSDeadlineInfeasibleError,
-    find_deadline_violation,
+    check_deadline,
 )
 from pre_optimization.validation.capacity_feasibility import (
-    validate_physical_capacity,
+    validate_physical_capacity, CBSPhysicalCapacityError,
 )
 def validate_cbs_constraints(request: dict) -> None:
     """Validate required CBS algorithm-specific constraints."""
@@ -88,8 +88,8 @@ def index_port_configurations(request: dict) -> dict:
 
 
 def collect_target_egress_groups(
-    usecase, optimizer, *, fixed_stream_ids
-) -> dict:
+    usecase, optimizer, *, fixed_models, nodes, devices
+) -> tuple:
     """Validate targeted streams and collect their egress groups.
 
     Groups are identified by:
@@ -109,6 +109,7 @@ def collect_target_egress_groups(
 
     group_pcps = defaultdict(set)
     deadline_violations = []
+    incomplete_checks = []
     for stream in usecase.streams:
         traffic_class = stream["srClass"]
         #Check only streams within the requested optimization scope.
@@ -144,13 +145,20 @@ def collect_target_egress_groups(
             )
 
         if (
-            stream["name"] in fixed_stream_ids # checking only routes that cannot be changed.
-            and getattr(usecase, "cbs_benchmark_output_port", None) is None  # Skiping single-port benchmark experiments.
+            stream["name"] in fixed_models
+            and getattr(usecase, "cbs_benchmark_output_port", None) is None
         ):
-            violation = find_deadline_violation(
-                stream, context["egressPorts"]
+            # Reuse the same route resolver as the solver. Egress groups
+            # alone do not retain propagation delays or physical link IDs.
+            _, path_links = optimizer.resolve_stream_path(
+                stream, usecase.links, usecase.fixed_routes
             )
-
+            violation, incomplete = check_deadline(
+                stream, path_links, nodes=nodes, devices=devices,
+                traffic=fixed_models[stream["name"]]["definition"].get("trafficSpec") or {},
+            )
+            if incomplete is not None:
+                incomplete_checks.append(incomplete)
             if violation is not None:
                 deadline_violations.append(violation)
 
@@ -164,14 +172,14 @@ def collect_target_egress_groups(
             group_pcps[group_key].add(pcp)
 
     if deadline_violations:
-        raise CBSDeadlineInfeasibleError(deadline_violations)
+        raise CBSDeadlineInfeasibleError(deadline_violations, incomplete_checks)
 
     if not group_pcps:
         raise CBSResponseConversionError(
             "No output ports for targeted CBS traffic"
         )
 
-    return group_pcps
+    return group_pcps, incomplete_checks
 
 
 def validate_egress_queues(
@@ -308,7 +316,7 @@ def validate_queue_capacity(
             )
 
 
-def validate_cbs_request(request: dict, usecase, optimizer) -> None:
+def validate_cbs_request(request: dict, usecase, optimizer) -> list:
     """Orchestrate CBS-specific pre-optimization validation."""
 
     # 1: Validate algorithm-specific constraints.
@@ -322,18 +330,25 @@ def validate_cbs_request(request: dict, usecase, optimizer) -> None:
     config_ports = index_port_configurations(request)
 
     # 3: Validate streams and collect targeted egress groups.
-    fixed_stream_ids = {
-        stream["definition"]["id"]
-        for stream in request["forwardingPlane"]["streams"]
-        if stream.get("change") != "remove" # ignore streams marked for removal.
-        and (stream.get("decisionVariables") or {}).get("routing") # Excluding streams that may use alternative route
+    plane = request["forwardingPlane"]
+    fixed_models = {
+        stream["definition"]["id"]: stream
+        for stream in plane["streams"]
+        if stream.get("change") != "remove"
+        and (stream.get("decisionVariables") or {}).get("routing")
         in ("fixed", "preserve")
+        and (stream.get("decisionVariables") or {}).get("placement") != "optimize"
+        and stream["definition"].get("talkerNodeId")
+        and stream["definition"].get("listenerNodeIds")
+    }
+    nodes = {node["name"]: node for node in plane["topology"]["nodes"]}
+    devices = {
+        device["nodeId"]: device
+        for device in (request.get("capabilities") or {}).get("devices", [])
     }
 
-    group_pcps = collect_target_egress_groups(
-        usecase,
-        optimizer,
-        fixed_stream_ids=fixed_stream_ids,
+    group_pcps, incomplete_checks = collect_target_egress_groups(
+        usecase, optimizer, fixed_models=fixed_models, nodes=nodes, devices=devices,
     )
 
     # 4: Validate physical queues and hardware capabilities.
@@ -348,5 +363,10 @@ def validate_cbs_request(request: dict, usecase, optimizer) -> None:
     validate_queue_capacity(request, queues_per_port)
 
     # Check physical link capacity before numerical optimization.
-    validate_physical_capacity(request, usecase, optimizer)
+    try:
+        validate_physical_capacity(request, usecase, optimizer)
+    except CBSPhysicalCapacityError as exc:
+        exc.incomplete_checks = incomplete_checks
+        raise
+    return incomplete_checks
 

@@ -297,7 +297,7 @@ class CBSPrecheckTests(unittest.TestCase):
 
         self.assertEqual(
             exc.exception.violations[0]["minimumLatencyBoundNs"],
-            8000,
+            16000,
         )
 
     def test_multiple_class_deadline_violations(self):
@@ -387,7 +387,7 @@ class CBSPrecheckTests(unittest.TestCase):
         self.assertEqual(violations[0]["streamId"], "f1")
         self.assertEqual(violations[0]["trafficClassId"], "M1")
         self.assertEqual(violations[0]["requestedDeadlineNs"], 1000)
-        self.assertEqual(violations[0]["minimumLatencyBoundNs"], 8000)
+        self.assertEqual(violations[0]["minimumLatencyBoundNs"], 16000)
 
         # Verify that the solver and request remain untouched.
         workflow.optimizer.optimize.assert_not_called()

@@ -128,3 +128,17 @@ def build_capacity_no_solution_response(
         ],
         "errors": [],
     }
+
+def add_incomplete_deadline_diagnostics(response, checks):
+    """Preserve the existing outcome; report incomplete prechecks separately."""
+    if checks:
+        response["outcome"].setdefault("details", {})["incompleteDeadlineChecks"] = checks
+        response["warnings"].append({
+            "code": "DEADLINE_CHECK_INCOMPLETE",
+            "message": (
+                "Some physical latency lower bounds omit unavailable or "
+                "ambiguous timing information. Passing the precheck does "
+                "not prove deadline feasibility."
+            ),
+        })
+    return response
