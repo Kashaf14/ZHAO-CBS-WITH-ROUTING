@@ -24,6 +24,8 @@ The response adapter also retains a v1.2 conversion helper for historical compat
 
 ## Scope and limitations
 
+- The CBS backend assumes store-and-forward forwarding for its physical deadline precheck. For fixed/preserved routes and fixed physical endpoints it sums maximum-frame transmission, link propagation and known minimum/fixed bridge forwarding delays. Declared serialization overhead is included, but IFG and frame-preemption overhead are not charged to a single isolated frame. Missing timing information yields a partial lower bound and an explicit diagnostic; a passed lower bound is not a schedulability proof. Zhao's numerical equations and reported analytical path bounds remain unchanged (the solver does not separately add propagation/processing delays). Generated/replaceable routes and single-port benchmarks are excluded from the proof.
+
 - The N-class solver models prioritized CBS traffic classes M1–M7 under its documented analytical assumptions.
 - It handles directed, bridge-based unicast scenarios with one physical listener per stream; general multicast and arbitrary routing policies are not verified.
 - Missing paths can be prepared using a deterministic shortest-hop directed route when the request explicitly asks for routing optimization. This is **not** joint routing/CBS mathematical optimization.
