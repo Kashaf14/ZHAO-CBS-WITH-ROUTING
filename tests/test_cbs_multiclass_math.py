@@ -111,6 +111,18 @@ class TestZhaoPerClassCBS(unittest.TestCase):
         ):
             self.assertIn(expected, message)
 
+        details = failure.exception.details
+        self.assertEqual(details["message"],
+                         "CBS idleSlope plus higher-priority reservations reaches link capacity")
+        self.assertEqual(details["nodeId"], "SW1")
+        self.assertEqual(details["egressPortId"], "P5")
+        self.assertEqual(details["solverTrafficClass"], "M2")
+        self.assertAlmostEqual(details["calculatedIdleSlopeMbps"], 90)
+        self.assertEqual(details["availableLinkCapacityMbps"], 80)
+        self.assertEqual(details["physicalLinkCapacityMbps"], 100)
+        self.assertEqual(details["higherPriorityReservationsMbps"], 20)
+        self.assertEqual(details["requiredLocalDeadlineNs"], 100_000)
+
     def test_capacity_equality_still_rejected_without_context(self):
         with self.assertRaises(CBSCapacityError) as failure:
             calculate_class_cbs(
@@ -122,6 +134,14 @@ class TestZhaoPerClassCBS(unittest.TestCase):
         self.assertIn("calculatedIdleSlope=100 Mbps", str(failure.exception))
         self.assertIn("availableLinkCapacity=100 Mbps", str(failure.exception))
         self.assertNotIn("nodeId=", str(failure.exception))
+        details = failure.exception.details
+        self.assertEqual(details["calculatedIdleSlopeMbps"], 100)
+        self.assertEqual(details["availableLinkCapacityMbps"], 100)
+        self.assertEqual(details["physicalLinkCapacityMbps"], 100)
+        self.assertEqual(details["higherPriorityReservationsMbps"], 0)
+        self.assertEqual(details["requiredLocalDeadlineNs"], 1_000_000_000)
+        for key in ("nodeId", "egressPortId", "solverTrafficClass", "clientTrafficClass"):
+            self.assertNotIn(key, details)
 
     def test_rejects_invalid_units_and_nan(self):
         for case in (float("nan"), float("inf"), -1, True):
