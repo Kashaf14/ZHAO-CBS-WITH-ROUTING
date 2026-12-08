@@ -191,16 +191,24 @@ class TestCBSServiceRouteWiring(unittest.TestCase):
             "CBS_RESERVATION_LIMIT",
         )
 
-        # Preserve original failure details.
-        message = outcome["details"]["reservationFailure"]
-
-        self.assertIn("nodeId='SW1'", message)
-        self.assertIn("egressPortId='P5'", message)
-        self.assertIn("solverTrafficClass='M1'", message)
-        self.assertIn("clientTrafficClass='critical'", message)
-        self.assertIn("calculatedIdleSlope=100 Mbps", message)
-        self.assertIn("availableLinkCapacity=100 Mbps", message)
-        self.assertIn("requiredLocalDeadline=1000000000 ns", message)
+        # Preserve structured diagnostics and restore the actual client class.
+        details = outcome["details"]["reservationFailure"]
+        self.assertEqual(details, {
+            "message": "CBS idleSlope plus higher-priority reservations reaches link capacity",
+            "nodeId": "SW1",
+            "egressPortId": "P5",
+            "solverTrafficClass": "M1",
+            "clientTrafficClass": "critical",
+            "calculatedIdleSlopeMbps": 100,
+            "availableLinkCapacityMbps": 100,
+            "physicalLinkCapacityMbps": 100,
+            "higherPriorityReservationsMbps": 0,
+            "requiredLocalDeadlineNs": 1_000_000_000,
+        })
+        for key in ("calculatedIdleSlopeMbps", "availableLinkCapacityMbps",
+                    "physicalLinkCapacityMbps", "higherPriorityReservationsMbps",
+                    "requiredLocalDeadlineNs"):
+            self.assertIsInstance(details[key], (int, float))
 
         # Preserve measured solver execution time.
         self.assertIn("executionTimeMs", result["kpis"])
