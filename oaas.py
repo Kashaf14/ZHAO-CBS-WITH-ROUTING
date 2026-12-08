@@ -90,6 +90,7 @@ def execute_optimization(usecase, class_mapping=None):
         message = str(exc)
 
         if isinstance(exc, CBSCapacityError):
+            diagnostics = dict(exc.details)
 
             # Preserve the original client traffic class.
             if exc.solver_class is not None:
@@ -103,11 +104,11 @@ def execute_optimization(usecase, class_mapping=None):
                 )
 
                 if client_class is not None:
-                    message += f", clientTrafficClass={client_class!r}"
+                    diagnostics["clientTrafficClass"] = client_class
 
             # Preserve the solver rejection and continue KPI collection.
             result = {
-                "capacityRejection": message,
+                "capacityRejection": diagnostics,
             }
 
         else:
