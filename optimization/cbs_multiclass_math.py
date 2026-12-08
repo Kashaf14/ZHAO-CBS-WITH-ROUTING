@@ -55,11 +55,12 @@ def _finite_number(label: str, value: float, *, positive: bool = False) -> float
 
 
 class CBSCapacityError(ValueError):
-    """Capacity rejection with optional solver traffic-class context."""
+    """Capacity rejection with machine-readable diagnostics and log context."""
 
-    def __init__(self, message: str, solver_class: str | None = None):
+    def __init__(self, message: str, solver_class: str | None = None, *, details: dict | None = None):
         super().__init__(message)
         self.solver_class = solver_class
+        self.details = dict(details) if details is not None else {"message": message}
 
 
 def calculate_class_cbs(
@@ -128,23 +129,35 @@ def calculate_class_cbs(
     if not math.isfinite(idle_slope_bps) or idle_slope_bps <= 0:
         raise ValueError("Calculated idleSlope is invalid")
     if idle_slope_bps >= residual_capacity:
+        reason = "CBS idleSlope plus higher-priority reservations reaches link capacity"
+        details = {
+            "message": reason,
+            "calculatedIdleSlopeMbps": idle_slope_bps / 1_000_000,
+            "availableLinkCapacityMbps": residual_capacity / 1_000_000,
+            "physicalLinkCapacityMbps": link_speed_bps / 1_000_000,
+            "higherPriorityReservationsMbps": higher_idle_slope_sum / 1_000_000,
+            "requiredLocalDeadlineNs": local_deadline_ns,
+        }
         context = ""
         solver_class = None
         if port_class is not None:
             node, port, solver_class = port_class
+            details.update(
+                nodeId=node, egressPortId=port, solverTrafficClass=solver_class,
+            )
             context = (
                 f"nodeId={node!r}, egressPortId={port!r}, "
                 f"solverTrafficClass={solver_class!r}, "
             )
         raise CBSCapacityError(
-            "CBS idleSlope plus higher-priority reservations reaches link capacity: "
-            f"{context}"
+            f"{reason}: {context}"
             f"calculatedIdleSlope={idle_slope_bps / 1_000_000:.12g} Mbps, "
             f"availableLinkCapacity={residual_capacity / 1_000_000:.12g} Mbps, "
             f"physicalLinkCapacity={link_speed_bps / 1_000_000:.12g} Mbps, "
             f"higherPriorityReservations={higher_idle_slope_sum / 1_000_000:.12g} Mbps, "
             f"requiredLocalDeadline={local_deadline_ns:.12g} ns",
             solver_class,
+            details=details,
         )
 
     send_slope_bps = idle_slope_bps - link_speed_bps
