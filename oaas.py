@@ -8,6 +8,7 @@ import psutil
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 from optimization.cbs import CBSOptimizer
 from optimization.cbs_multiclass_math import CBSCapacityError
+from optimization.deadline_dependencies import CBSDeadlineDependencyError
 from optimizer_metadata import NAME, REQUIRES_ROUTES, ROUTING_ENABLED
 from post_optimization.preparation.response_adapter import build_cbs_response_v13
 from post_optimization.validation.response_validator import (
@@ -31,7 +32,7 @@ from pre_optimization.validation.capacity_feasibility import (
 )
 
 from post_optimization.preparation.infeasibility_response import (
-    build_capacity_no_solution_response,
+    build_capacity_no_solution_response, build_dependency_no_solution_response,
 )
 class CBSWorkflowError(Exception):
     """A workflow rejection translated into the existing HTTP error at the boundary."""
@@ -89,7 +90,7 @@ def execute_optimization(usecase, class_mapping=None):
     except ValueError as exc:
         message = str(exc)
 
-        if isinstance(exc, CBSCapacityError):
+        if isinstance(exc, (CBSCapacityError, CBSDeadlineDependencyError)):
             diagnostics = dict(exc.details)
 
             # Preserve the original client traffic class.
@@ -107,9 +108,11 @@ def execute_optimization(usecase, class_mapping=None):
                     diagnostics["clientTrafficClass"] = client_class
 
             # Preserve the solver rejection and continue KPI collection.
-            result = {
-                "capacityRejection": diagnostics,
-            }
+            rejection_key = (
+                "capacityRejection" if isinstance(exc, CBSCapacityError)
+                else "dependencyRejection"
+            )
+            result = {rejection_key: diagnostics}
 
         else:
             # Keep other optimization failures unchanged.
@@ -227,6 +230,17 @@ def optimize(payload: dict):
                 incomplete_checks,
             )
 
+
+        # A confirmed cycle is outside the analytical method's assumptions.
+        if "dependencyRejection" in result:
+            return add_incomplete_deadline_diagnostics(
+                build_dependency_no_solution_response(
+                    payload,
+                    details=result["dependencyRejection"],
+                    kpis=result["kpis"],
+                ),
+                incomplete_checks,
+            )
 
         # generated routes are included in changes field of the optimization response.
         # using these changes is the responsibility of the consumer.
