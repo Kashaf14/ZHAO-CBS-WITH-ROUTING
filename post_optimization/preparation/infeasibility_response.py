@@ -130,7 +130,7 @@ def build_capacity_no_solution_response(
     }
 
 def build_dependency_no_solution_response(request, *, details, kpis=None):
-    """Report a confirmed unsupported dependency cycle, not infeasibility."""
+    """Report unresolved deadline dependencies, not proven infeasibility."""
     meta = request["forwardingPlane"].get("metadata") or {}
     baseline = (
         {"modelId": meta["modelId"], "revision": meta["revision"]}
@@ -154,12 +154,12 @@ def build_dependency_no_solution_response(request, *, details, kpis=None):
             "terminationReason": "other",
             "deadlineStatus": "unknown",
             "configurationChanged": False,
-            "details": {"cyclicDeadlineDependency": details},
+            "details": {"unresolvedDeadlineDependencies": details},
         },
         "kpis": kpis or {},
         "warnings": [
             {
-                "code": "CBS_CYCLIC_DEADLINE_DEPENDENCY",
+                "code": "CBS_UNRESOLVED_DEADLINE_DEPENDENCIES",
                 "message": details["message"],
             }
         ],
