@@ -38,6 +38,14 @@ class TestDeadlineDependencies(unittest.TestCase):
             )
         details = caught.exception.details
         self.assertEqual(caught.exception.solver_class, "M1")
+        self.assertEqual(details["classification"], "algorithmLimitation")
+        self.assertEqual(
+            details["message"],
+            "Zhao's analytical deadline-decomposition approach could "
+            "not resolve the deadline dependencies for this problem "
+            "instance. This represents an algorithm-specific limitation "
+            "and does not establish overall network infeasibility.",
+        )
         self.assertEqual(
             {p["nodeId"] for p in details["unresolvedPortGroups"]},
             {"A", "B", "C", "D"},
