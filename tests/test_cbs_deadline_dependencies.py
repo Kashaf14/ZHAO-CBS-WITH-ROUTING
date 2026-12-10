@@ -1,10 +1,7 @@
 """Deadline-dependency diagnostics against the actual local-deadline solver."""
 import unittest
 
-from optimization.cbs import CBSOptimizer
-from optimization.deadline_dependencies import (
-    CBSDeadlineDependencyError, find_deadline_cycle,
-)
+from optimization.cbs import CBSOptimizer, CBSDeadlineDependencyError
 
 
 def context(stream, route):
@@ -33,7 +30,7 @@ class TestDeadlineDependencies(unittest.TestCase):
             context("f3", ["ES3", "C", "A"]),
         ]
 
-    def test_cycle_witness_excludes_blocked_downstream_port(self):
+    def test_stalled_pass_reports_blockers_including_downstream_port(self):
         groups = self.optimizer.group_streams_by_port_class(self.contexts)
         with self.assertRaises(CBSDeadlineDependencyError) as caught:
             self.optimizer.calculate_class_local_deadlines(
@@ -45,13 +42,14 @@ class TestDeadlineDependencies(unittest.TestCase):
             {p["nodeId"] for p in details["unresolvedPortGroups"]},
             {"A", "B", "C", "D"},
         )
-        edges = details["cycleEdges"]
         self.assertEqual(
-            {(e["from"]["nodeId"], e["to"]["nodeId"], tuple(e["streamIds"])) for e in edges},
-            {("A", "B", ("f1",)), ("B", "C", ("f2",)), ("C", "A", ("f3",))},
+            {(e["nodeId"], e["waitingFor"]["nodeId"], e["streamId"])
+             for e in details["blockingDependencies"]},
+            {("A", "C", "f3"), ("B", "A", "f1"),
+             ("C", "B", "f2"), ("D", "A", "f1")},
         )
-        for first, second in zip(edges, edges[1:] + edges[:1]):
-            self.assertEqual(first["to"], second["from"])
+        self.assertEqual(details["contributingStreamIds"], ["f1", "f2", "f3"])
+        self.assertNotIn("cycleEdges", details)
 
     def test_acyclic_routes_still_compute_deadlines(self):
         streams = self.contexts[:2]
@@ -60,17 +58,24 @@ class TestDeadlineDependencies(unittest.TestCase):
         self.assertEqual(len(deadlines), len(groups))
         self.assertTrue(all(value > 0 for value in deadlines.values()))
 
-    def test_missing_group_is_not_classified_as_cycle(self):
+    def test_missing_predecessor_group_remains_generic_error(self):
         groups = self.optimizer.group_streams_by_port_class(self.contexts)
-        group_map = {(g["node"], g["port"], g["srClass"]): g for g in groups}
-        del group_map[("D", "P1", "M1")]
-        self.assertIsNone(find_deadline_cycle(self.contexts, group_map, group_map, "M1"))
+        groups = [g for g in groups if g["node"] != "A"]
+        with self.assertRaises(ValueError) as caught:
+            self.optimizer.calculate_class_local_deadlines(
+                self.contexts, groups, "M1"
+            )
+        self.assertNotIsInstance(caught.exception, CBSDeadlineDependencyError)
+        self.assertIn("missing port group", str(caught.exception))
 
-    def test_individual_route_loop_is_not_classified_as_supported_input_cycle(self):
-        streams = [context("f1", ["ES1", "A", "B", "A"])]
+    def test_reports_only_observed_blockers_not_every_stream(self):
+        streams = self.contexts + [context("f4", ["ES4", "A", "B"])]
         groups = self.optimizer.group_streams_by_port_class(streams)
-        group_map = {(g["node"], g["port"], g["srClass"]): g for g in groups}
-        self.assertIsNone(find_deadline_cycle(streams, group_map, group_map, "M1"))
+        with self.assertRaises(CBSDeadlineDependencyError) as caught:
+            self.optimizer.calculate_class_local_deadlines(streams, groups, "M1")
+        self.assertEqual(
+            caught.exception.details["contributingStreamIds"], ["f1", "f2", "f3"]
+        )
 
 
 if __name__ == "__main__":
