@@ -2,6 +2,15 @@ from .topology import build_egress_ports
 from routing import shortest_route
 from optimizer_metadata import NAME
 
+class CBSDeadlineDependencyError(ValueError):
+    """Deadline calculation stalled with unresolved port dependencies."""
+
+    def __init__(self, solver_class, details):
+        super().__init__(details["message"])
+        self.solver_class = solver_class
+        self.details = details
+
+
 class CBSOptimizer:
     name = NAME
 
@@ -339,6 +348,7 @@ class CBSOptimizer:
             while pending:
 
                 progress = False
+                blocked_dependencies = {}
 
                 for key in list(pending):
 
@@ -374,6 +384,22 @@ class CBSOptimizer:
                             )
 
                             if previous_key not in deadlines:
+                                if previous_key not in group_map:
+                                    raise ValueError(
+                                        "Unable to resolve deadline dependencies: "
+                                        f"missing port group {previous_key!r}"
+                                    )
+                                # Record the first blocking dependency encountered
+                                # for this group in the existing short-circuit.
+                                blocked_dependencies[key] = {
+                                    "nodeId": key[0],
+                                    "egressPortId": key[1],
+                                    "streamId": stream_name,
+                                    "waitingFor": {
+                                        "nodeId": previous_key[0],
+                                        "egressPortId": previous_key[1],
+                                    },
+                                }
                                 dependencies_ready = False
                                 break
 
@@ -413,10 +439,26 @@ class CBSOptimizer:
                     progress = True
 
                 if not progress:
-                    raise ValueError(
-                        "Unable to resolve deadline dependencies. "
-                        "Check stream paths for cycles or invalid topology."
-                    )
+                    # Reuse only the observations from the stalled pass.
+                    # These are blockers, not proof of a particular cycle.
+                    raise CBSDeadlineDependencyError(sr_class, {
+                        "message": (
+                            "Unable to resolve CBS deadline dependencies. "
+                            "Overall infeasibility is not proven."
+                        ),
+                        "solverTrafficClass": sr_class,
+                        "unresolvedPortGroups": [
+                            {"nodeId": key[0], "egressPortId": key[1]}
+                            for key in sorted(pending)
+                        ],
+                        "blockingDependencies": [
+                            blocked_dependencies[key] for key in sorted(pending)
+                        ],
+                        "contributingStreamIds": sorted({
+                            entry["streamId"]
+                            for entry in blocked_dependencies.values()
+                        }),
+                    })
 
             return deadlines
 
