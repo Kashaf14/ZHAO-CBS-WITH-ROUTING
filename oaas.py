@@ -6,9 +6,8 @@ from threading import Lock
 import psutil
 
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
-from optimization.cbs import CBSOptimizer
+from optimization.cbs import CBSOptimizer, CBSDeadlineDependencyError
 from optimization.cbs_multiclass_math import CBSCapacityError
-from optimization.deadline_dependencies import CBSDeadlineDependencyError
 from optimizer_metadata import NAME, REQUIRES_ROUTES, ROUTING_ENABLED
 from post_optimization.preparation.response_adapter import build_cbs_response_v13
 from post_optimization.validation.response_validator import (
@@ -231,7 +230,7 @@ def optimize(payload: dict):
             )
 
 
-        # A confirmed cycle is outside the analytical method's assumptions.
+        # Report unresolved deadline dependencies without claiming infeasibility.
         if "dependencyRejection" in result:
             return add_incomplete_deadline_diagnostics(
                 build_dependency_no_solution_response(
