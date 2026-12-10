@@ -226,7 +226,13 @@ class TestCBSServiceRouteWiring(unittest.TestCase):
         request = payload(routing="fixed", hops=HOPS)
         original = deepcopy(request)
         details = {
-            "message": "Unable to resolve CBS deadline dependencies.",
+            "message": (
+                "Zhao's analytical deadline-decomposition approach could "
+                "not resolve the deadline dependencies for this problem "
+                "instance. This represents an algorithm-specific limitation "
+                "and does not establish overall network infeasibility."
+            ),
+            "classification": "algorithmLimitation",
             "solverTrafficClass": "M1",
             "blockingDependencies": [
                 {"nodeId": "B", "egressPortId": "P1", "streamId": "f1",
@@ -254,6 +260,11 @@ class TestCBSServiceRouteWiring(unittest.TestCase):
         self.assertEqual(result["outcome"]["deadlineStatus"], "unknown")
         self.assertFalse(result["outcome"]["configurationChanged"])
         self.assertEqual(result["warnings"][0]["code"], "CBS_UNRESOLVED_DEADLINE_DEPENDENCIES")
+        self.assertEqual(result["warnings"][0]["message"], details["message"])
+        self.assertEqual(
+            result["outcome"]["details"]["unresolvedDeadlineDependencies"]["classification"],
+            "algorithmLimitation",
+        )
         self.assertEqual(
             result["outcome"]["details"]["unresolvedDeadlineDependencies"],
             {**details, "clientTrafficClass": "critical"},
