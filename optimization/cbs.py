@@ -1,6 +1,7 @@
 from .topology import build_egress_ports
 from routing import shortest_route
 from optimizer_metadata import NAME
+from .deadline_dependencies import CBSDeadlineDependencyError, find_deadline_cycle
 
 class CBSOptimizer:
     name = NAME
@@ -413,6 +414,11 @@ class CBSOptimizer:
                     progress = True
 
                 if not progress:
+                    diagnostics = find_deadline_cycle(
+                        class_streams, group_map, pending, sr_class
+                    )
+                    if diagnostics is not None:
+                        raise CBSDeadlineDependencyError(sr_class, diagnostics)
                     raise ValueError(
                         "Unable to resolve deadline dependencies. "
                         "Check stream paths for cycles or invalid topology."
