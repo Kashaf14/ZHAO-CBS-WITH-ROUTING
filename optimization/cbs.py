@@ -443,9 +443,12 @@ class CBSOptimizer:
                     # These are blockers, not proof of a particular cycle.
                     raise CBSDeadlineDependencyError(sr_class, {
                         "message": (
-                            "Unable to resolve CBS deadline dependencies. "
-                            "Overall infeasibility is not proven."
+                            "Zhao's analytical deadline-decomposition approach could "
+                            "not resolve the deadline dependencies for this problem "
+                            "instance. This represents an algorithm-specific limitation "
+                            "and does not establish overall network infeasibility."
                         ),
+                        "classification": "algorithmLimitation",
                         "solverTrafficClass": sr_class,
                         "unresolvedPortGroups": [
                             {"nodeId": key[0], "egressPortId": key[1]}
