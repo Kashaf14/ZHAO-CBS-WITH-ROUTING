@@ -14,7 +14,7 @@ import unittest
 from unittest.mock import patch
 
 from test_cbs_route_preparation import HOPS, StrictCBSResolver, payload, usecase
-from optimization import cbs_multiclass_math
+from optimization import cbs_multiclass_math, deadline_dependencies
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVICE = ROOT / "cbs_service.py"
@@ -66,6 +66,7 @@ def load_service(calls, *, reject_result=False):
         "pre_optimization.preparation.usecase_adapter": make_module("pre_optimization.preparation.usecase_adapter", build_usecase_from_payload=new_usecase),
         "optimization": fake_pkg,
         "optimization.cbs_multiclass_math": cbs_multiclass_math,
+        "optimization.deadline_dependencies": deadline_dependencies,
         "optimization.cbs": make_module("optimization.cbs", CBSOptimizer=lambda: FakeCBSOptimizer(calls)),
         "post_optimization.validation.response_validator": make_module(
             "post_optimization.validation.response_validator", validate_generated_result=validate_result,
@@ -218,6 +219,58 @@ class TestCBSServiceRouteWiring(unittest.TestCase):
             [x[0] for x in calls],
             ["precheck", "translate"],
         )
+
+    def test_confirmed_dependency_cycle_returns_no_solution(self):
+        calls = []
+        svc = load_service(calls)
+        request = payload(routing="fixed", hops=HOPS)
+        original = deepcopy(request)
+        details = {
+            "message": "Confirmed dependency cycle",
+            "solverTrafficClass": "M1",
+            "cycleEdges": [
+                {"from": {"nodeId": "A", "egressPortId": "P1"},
+                 "to": {"nodeId": "B", "egressPortId": "P1"},
+                 "streamIds": ["f1"]},
+                {"from": {"nodeId": "B", "egressPortId": "P1"},
+                 "to": {"nodeId": "A", "egressPortId": "P1"},
+                 "streamIds": ["f2"]},
+            ],
+            "unresolvedPortGroups": [
+                {"nodeId": "A", "egressPortId": "P1"},
+                {"nodeId": "B", "egressPortId": "P1"},
+            ],
+        }
+        with patch.object(
+            FakeCBSOptimizer, "optimize",
+            side_effect=deadline_dependencies.CBSDeadlineDependencyError("M1", details)
+        ):
+            result = svc.optimize(request)
+
+        self.assertEqual(result["status"], "noSolutionFound")
+        self.assertIsNone(result["solution"])
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(result["outcome"]["feasibility"], "unknown")
+        self.assertEqual(result["outcome"]["terminationReason"], "other")
+        self.assertEqual(result["outcome"]["deadlineStatus"], "unknown")
+        self.assertFalse(result["outcome"]["configurationChanged"])
+        self.assertEqual(result["warnings"][0]["code"], "CBS_CYCLIC_DEADLINE_DEPENDENCY")
+        self.assertEqual(
+            result["outcome"]["details"]["cyclicDeadlineDependency"],
+            {**details, "clientTrafficClass": "critical"},
+        )
+        self.assertIn("executionTimeMs", result["kpis"])
+        self.assertEqual([x[0] for x in calls], ["precheck", "translate"])
+        self.assertEqual(request, original)
+
+    def test_other_solver_value_error_remains_execution_failure(self):
+        from fastapi import HTTPException
+        svc = load_service([])
+        with patch.object(FakeCBSOptimizer, "optimize", side_effect=ValueError("invalid input")):
+            with self.assertRaises(HTTPException) as failure:
+                svc.optimize(payload(routing="fixed", hops=HOPS))
+        self.assertEqual(failure.exception.status_code, 400)
+        self.assertEqual(failure.exception.detail["code"], "OPTIMIZATION_FAILED")
 
     def test_missing_fixed_route_fails_before_solver(self):
         from fastapi import HTTPException
