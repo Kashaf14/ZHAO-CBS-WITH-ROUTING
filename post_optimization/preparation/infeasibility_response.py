@@ -1,4 +1,4 @@
-"""Build standardized responses for proven infeasibility."""
+"""Build standardized responses for infeasibility and method limitations."""
 
 from optimizer_metadata import OPTIMIZER_ID, NAME, VERSION
 
@@ -128,6 +128,44 @@ def build_capacity_no_solution_response(
         ],
         "errors": [],
     }
+
+def build_dependency_no_solution_response(request, *, details, kpis=None):
+    """Report a confirmed unsupported dependency cycle, not infeasibility."""
+    meta = request["forwardingPlane"].get("metadata") or {}
+    baseline = (
+        {"modelId": meta["modelId"], "revision": meta["revision"]}
+        if "modelId" in meta and "revision" in meta
+        else None
+    )
+    return {
+        "schemaVersion": "1.3",
+        "optimizer": {
+            "id": OPTIMIZER_ID,
+            "name": NAME,
+            "version": VERSION,
+            "type": "analytical",
+        },
+        "optimizedAgainst": baseline,
+        "status": "noSolutionFound",
+        "solution": None,
+        "outcome": {
+            "feasibility": "unknown",
+            "optimality": "notProven",
+            "terminationReason": "other",
+            "deadlineStatus": "unknown",
+            "configurationChanged": False,
+            "details": {"cyclicDeadlineDependency": details},
+        },
+        "kpis": kpis or {},
+        "warnings": [
+            {
+                "code": "CBS_CYCLIC_DEADLINE_DEPENDENCY",
+                "message": details["message"],
+            }
+        ],
+        "errors": [],
+    }
+
 
 def add_incomplete_deadline_diagnostics(response, checks):
     """Preserve the existing outcome; report incomplete prechecks separately."""
