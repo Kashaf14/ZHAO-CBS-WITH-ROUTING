@@ -354,10 +354,17 @@ class CBSPrecheckTests(unittest.TestCase):
             side_effect=AssertionError("Solver was called")
         )
 
+        resources = {"cpuTimeMs": 1.0, "memoryBeforeBytes": 1024,
+                     "memoryAfterBytes": 1024, "memoryDeltaBytes": 0}
+        measurement = Mock()
+        measurement.finish.return_value = resources
         with patch.dict(os.environ, {
             "CBS_BENCHMARK_EGRESS_PORT": ""
-        }):
+        }), patch.object(workflow, "ResourceMeasurement", return_value=measurement):
             result = service.optimize(req)
+        measurement.finish.assert_called_once_with()
+        for key, value in resources.items():
+            self.assertEqual(result["kpis"][key], value)
 
         # Verify the standardized response.
         self.assertEqual(result["schemaVersion"], "1.3")

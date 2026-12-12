@@ -149,6 +149,42 @@ class TestCBSServiceRouteWiring(unittest.TestCase):
         self.assertEqual([x[0] for x in calls],
                          ["precheck", "translate", "solve", "restore", "validate_result", "response"])
 
+    def test_resource_measurement_wraps_complete_workflow(self):
+        calls = []
+        svc = load_service(calls)
+        resources = {"cpuTimeMs": 3.0, "memoryBeforeBytes": 1024,
+                     "memoryAfterBytes": 2048, "memoryDeltaBytes": 1024}
+        measurement = Mock()
+        def finish():
+            calls.append(("resource_finish",))
+            return resources
+        measurement.finish.side_effect = finish
+        def start():
+            calls.append(("resource_start",))
+            return measurement
+        with patch.dict(svc.run_optimization.__globals__, {"ResourceMeasurement": start}):
+            result = svc.optimize(payload(routing="fixed", hops=HOPS))
+        self.assertEqual([x[0] for x in calls], [
+            "resource_start", "precheck", "translate", "solve", "restore",
+            "validate_result", "response", "resource_finish",
+        ])
+        for key, value in resources.items():
+            self.assertEqual(result["kpis"][key], value)
+        measurement.finish.assert_called_once_with()
+
+    def test_unavailable_resources_do_not_change_success(self):
+        svc = load_service([])
+        measurement = Mock()
+        measurement.finish.return_value = {}
+        with patch.dict(svc.run_optimization.__globals__, {
+            "ResourceMeasurement": Mock(return_value=measurement),
+        }):
+            result = svc.optimize(payload(routing="fixed", hops=HOPS))
+        self.assertEqual(result["status"], "ok")
+        self.assertNotIn("cpuTimeMs", result["kpis"])
+        self.assertNotIn("memoryDeltaBytes", result["kpis"])
+        self.assertIn("algorithmExecutionTimeMs", result["kpis"])
+
     def test_missing_optimize_route_is_returned_for_cnc_application_later(self):
         from fastapi import HTTPException
         calls=[]

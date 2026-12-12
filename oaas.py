@@ -3,7 +3,7 @@ import os
 import time
 from threading import Lock
 
-import psutil
+from resource_measurement import ResourceMeasurement
 
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 from optimization.cbs import CBSOptimizer, CBSDeadlineDependencyError
@@ -78,10 +78,7 @@ def get_capabilities():
 
 
 def execute_optimization(usecase, class_mapping=None, *, timings=None):
-    """Measure the numerical solver; preserve existing CPU/RSS sampling for now."""
-    process = psutil.Process()
-    memory_before = process.memory_info().rss
-    cpu_before = process.cpu_times()
+    """Measure the numerical solver; resource sampling belongs to the workflow."""
     start_time = time.perf_counter()
     if timings is not None:
         timings["algorithm_started_at"] = start_time
@@ -131,26 +128,13 @@ def execute_optimization(usecase, class_mapping=None, *, timings=None):
             ) from exc
     
     execution_time = algorithm_finished_at - start_time
-    cpu_after = process.cpu_times()
-    memory_after = process.memory_info().rss
-
-    cpu_time = (
-        (cpu_after.user - cpu_before.user)
-        + (cpu_after.system - cpu_before.system)
-    )
-
-    result["kpis"] = {
-        "executionTimeMs": execution_time * 1000,
-        "cpuTimeMs": cpu_time * 1000,
-        "memoryBeforeBytes": memory_before,
-        "memoryAfterBytes": memory_after,
-        "memoryDeltaBytes": memory_after - memory_before
-    }
+    result.setdefault("kpis", {})["executionTimeMs"] = execution_time * 1000
     return result
 
 
-def attach_workflow_timings(response, timings):
-    """Attach optional phase timings to a returned response, excluding lock wait."""
+def attach_workflow_timings(response, timings, resource_measurement):
+    """Attach measured timing and resource KPIs, excluding lock wait."""
+    measured_resources = resource_measurement.finish()
     finished_at = time.perf_counter()
     started_at = timings["started_at"]
     algorithm_started_at = timings.get("algorithm_started_at")
@@ -158,6 +142,7 @@ def attach_workflow_timings(response, timings):
     pre_finished_at = (algorithm_started_at if algorithm_started_at is not None
                        else post_started_at)
     kpis = response.setdefault("kpis", {})
+    kpis.update(measured_resources)
     kpis.update({
         "preOptimizationTimeMs": (pre_finished_at - started_at) * 1000,
         "postOptimizationTimeMs": (finished_at - post_started_at) * 1000,
@@ -171,6 +156,7 @@ def attach_workflow_timings(response, timings):
 def optimize(payload: dict):
     with optimization_lock:
         timings = {"started_at": time.perf_counter()}
+        resource_measurement = ResourceMeasurement()
         try:
             usecase = build_usecase_from_payload(payload)
             # Experimental single-output-port analysis, OFF by default.
@@ -213,7 +199,7 @@ def optimize(payload: dict):
                 build_deadline_infeasible_response(payload, exc.violations),
                 exc.incomplete_checks,
             )
-            return attach_workflow_timings(response, timings)
+            return attach_workflow_timings(response, timings, resource_measurement)
 
         except CBSPhysicalCapacityError as exc:
             # Return proven physical overload without running the solver.
@@ -225,7 +211,7 @@ def optimize(payload: dict):
                 ),
                 getattr(exc, "incomplete_checks", []),
             )
-            return attach_workflow_timings(response, timings)
+            return attach_workflow_timings(response, timings, resource_measurement)
 
         except (CBSResponseConversionError, ValueError, KeyError, TypeError, IndexError) as exc:
             raise CBSWorkflowError(
@@ -259,7 +245,7 @@ def optimize(payload: dict):
                 ),
                 incomplete_checks,
             )
-            return attach_workflow_timings(response, timings)
+            return attach_workflow_timings(response, timings, resource_measurement)
 
         # Report unresolved deadline dependencies without claiming infeasibility.
         if "dependencyRejection" in result:
@@ -271,7 +257,7 @@ def optimize(payload: dict):
                 ),
                 incomplete_checks,
             )
-            return attach_workflow_timings(response, timings)
+            return attach_workflow_timings(response, timings, resource_measurement)
 
         # generated routes are included in changes field of the optimization response.
         # using these changes is the responsibility of the consumer.
@@ -286,7 +272,7 @@ def optimize(payload: dict):
                 ),
                 incomplete_checks,
             )
-            return attach_workflow_timings(response, timings)
+            return attach_workflow_timings(response, timings, resource_measurement)
         except (CBSResponseConversionError, ValueError) as exc:
             raise CBSWorkflowError(
                 status_code=422,
