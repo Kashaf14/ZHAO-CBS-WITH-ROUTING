@@ -93,6 +93,36 @@ class TestCBSAddStreamChangeSets(unittest.TestCase):
         self.assertEqual(self.request, self.before)
         self.assertEqual(self.routes[next(iter(self.routes))][0]["egressPortId"], "P2")
 
+    def test_fixed_route_stream_additions(self):
+        request = deepcopy(self.request)
 
+        for model in request["forwardingPlane"]["streams"]:
+            name = model["definition"]["id"]
+            model["decisionVariables"]["routing"] = "fixed"
+            model["configuration"]["path"] = deepcopy(self.routes[name])
+
+        changes = generated_route_change_sets(request, {})
+
+        self.assertEqual(len(changes["streamAdditions"]), 2)
+        self.assertNotIn("streams", changes)
+
+        for added, original in zip(
+            changes["streamAdditions"],
+            request["forwardingPlane"]["streams"]
+        ):
+            self.assertEqual(added["definition"], original["definition"])
+            self.assertEqual(added["configuration"], original["configuration"])
+
+
+    def test_fixed_route_rejects_generated_route(self):
+        request = deepcopy(self.request)
+
+        for model in request["forwardingPlane"]["streams"]:
+            name = model["definition"]["id"]
+            model["decisionVariables"]["routing"] = "fixed"
+            model["configuration"]["path"] = deepcopy(self.routes[name])
+
+        with self.assertRaisesRegex(ValueError, "Unexpected generated route"):
+            generated_route_change_sets(request, self.routes)
 if __name__ == "__main__":
     unittest.main()

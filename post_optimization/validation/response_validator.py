@@ -275,12 +275,25 @@ def validate_added_routes(request, generated_routes, added_models, added_names):
             if name not in scope_ids:
                 raise ValueError(f"Stream addition outside ADD_STREAM scope: {name!r}")
             cfg = model.get("configuration") or {}
-            if ((model.get("decisionVariables") or {}).get("routing") != "optimize" or
-                    cfg.get("path") or cfg.get("listenerPaths")):
-                raise ValueError(f"Stream addition must have a missing optimize-route: {name!r}")
-            if name not in generated_routes:
-                raise ValueError(f"Missing generated CBS route for stream addition {name!r}")
-            hops = generated_routes[name]
+            routing = (model.get("decisionVariables") or {}).get("routing")
+            
+            if routing in ("fixed", "preserve"):
+                if name in generated_routes:
+                    raise ValueError(f"Unexpected generated route for {name!r}")
+
+                if cfg.get("listenerPaths"):
+                    raise ValueError(f"Stream addition requires a single path: {name!r}")
+
+                hops = cfg.get("path")
+
+            elif routing == "optimize" and not cfg.get("path") and not cfg.get("listenerPaths"):
+                if name not in generated_routes:
+                    raise ValueError(f"Missing generated CBS route for stream addition {name!r}")
+
+                hops = generated_routes[name]
+
+            else:
+                raise ValueError(f"Unsupported routing configuration for {name!r}")
             if not isinstance(hops, list) or not hops:
                 raise ValueError(f"Generated CBS path missing or empty: {name!r}")
             if not isinstance(definition.get("streamId"), dict):
