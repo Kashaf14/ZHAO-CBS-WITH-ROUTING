@@ -83,3 +83,23 @@ Run these tests outside time-sensitive measurement windows if CPU/memory use wou
 - `tests/test_cbs_nclass_regression.py` compares current CBS results against that reference and checks its checksum.
 - `scripts/cbs_legacy_baseline_capture.py` is retained to explain the historical capture procedure. **Do not execute it with the current solver to recreate the baseline.**
 - `tests/regression/` also holds earlier contract-v1.2 and Manager-era evidence. These are **historical artifacts**, not claims that the current standalone service uses v1.2 or that the present Manager/CNC integration was retested.
+
+### Optimizer-side timing measurements
+
+The thesis evaluation uses optional `kpis` entries (milliseconds, monotonic
+`perf_counter` wall clock): `preOptimizationTimeMs` (input adaptation,
+routing, validation and class translation), `algorithmExecutionTimeMs`
+(the actual `optimizer.optimize()` call, including an unsuccessful call),
+`postOptimizationTimeMs` (result or rejection preparation and output
+validation), and `executionTimeMs` (total workflow after acquiring the
+optimization lock and before attaching the measured timings). The three
+phases partition the elapsed interval; lock wait, HTTP handling, Manager
+and CNC time are excluded. Instrumentation overhead around the solver is
+included in the adjacent phases. A precheck rejection includes pre/post and
+total time but omits the unentered algorithm phase. Existing HTTP error
+paths still return HTTP errors, not fabricated optimizer responses or KPIs.
+Earlier CBS `executionTimeMs` measurements used the solver boundary and
+are not comparable to the new total; use `algorithmExecutionTimeMs` for
+that boundary. Existing process CPU/RSS sampling remains solver-scoped in
+this change; harmonizing resource measurements is a separate step.
+Additional KPI fields require a compatible extensible response validator.

@@ -364,7 +364,12 @@ class CBSPrecheckTests(unittest.TestCase):
         self.assertEqual(result["status"], "noSolutionFound")
         self.assertIsNone(result["solution"])
         self.assertEqual(result["errors"], [])
-        self.assertEqual(result["kpis"], {})
+        kpis = result["kpis"]
+        self.assertNotIn("algorithmExecutionTimeMs", kpis)
+        for key in ("preOptimizationTimeMs", "postOptimizationTimeMs", "executionTimeMs"):
+            self.assertGreaterEqual(kpis[key], 0)
+        self.assertAlmostEqual(kpis["executionTimeMs"],
+                               kpis["preOptimizationTimeMs"] + kpis["postOptimizationTimeMs"])
 
         outcome = result["outcome"]
 

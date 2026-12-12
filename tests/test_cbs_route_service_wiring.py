@@ -11,7 +11,7 @@ from types import ModuleType, SimpleNamespace
 import sys
 import psutil  # keep platform backend available across mocked imports
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from test_cbs_route_preparation import HOPS, StrictCBSResolver, payload, usecase
 from optimization import cbs_multiclass_math
@@ -127,6 +127,28 @@ class TestCBSServiceRouteWiring(unittest.TestCase):
                          ["precheck", "translate", "solve", "restore", "validate_result", "response"])
         self.assertEqual(request, original)
 
+    def test_success_phase_timing_boundaries(self):
+        calls = []
+        svc = load_service(calls)
+        request = payload(routing="fixed", hops=HOPS)
+        # Synthetic clock: workflow start, solver start, solver exit, response ready.
+        clock = Mock(side_effect=[0.0, 0.001, 0.004, 0.006])
+        with patch.dict(svc.run_optimization.__globals__, {
+            "time": SimpleNamespace(perf_counter=clock),
+        }):
+            result = svc.optimize(request)
+        kpis = result["kpis"]
+        for key, expected in (
+            ("preOptimizationTimeMs", 1.0),
+            ("algorithmExecutionTimeMs", 3.0),
+            ("postOptimizationTimeMs", 2.0),
+            ("executionTimeMs", 6.0),
+        ):
+            self.assertAlmostEqual(kpis[key], expected)
+        self.assertEqual(clock.call_count, 4)
+        self.assertEqual([x[0] for x in calls],
+                         ["precheck", "translate", "solve", "restore", "validate_result", "response"])
+
     def test_missing_optimize_route_is_returned_for_cnc_application_later(self):
         from fastapi import HTTPException
         calls=[]
@@ -212,7 +234,14 @@ class TestCBSServiceRouteWiring(unittest.TestCase):
             self.assertIsInstance(details[key], (int, float))
 
         # Preserve measured solver execution time.
-        self.assertIn("executionTimeMs", result["kpis"])
+        kpis = result["kpis"]
+        for key in ("preOptimizationTimeMs", "algorithmExecutionTimeMs",
+                    "postOptimizationTimeMs", "executionTimeMs"):
+            self.assertGreaterEqual(kpis[key], 0)
+        self.assertAlmostEqual(kpis["executionTimeMs"],
+                               kpis["preOptimizationTimeMs"] +
+                               kpis["algorithmExecutionTimeMs"] +
+                               kpis["postOptimizationTimeMs"])
 
         # Do not process a rejected configuration.
         self.assertEqual(
@@ -269,7 +298,14 @@ class TestCBSServiceRouteWiring(unittest.TestCase):
             result["outcome"]["details"]["unresolvedDeadlineDependencies"],
             {**details, "clientTrafficClass": "critical"},
         )
-        self.assertIn("executionTimeMs", result["kpis"])
+        kpis = result["kpis"]
+        for key in ("preOptimizationTimeMs", "algorithmExecutionTimeMs",
+                    "postOptimizationTimeMs", "executionTimeMs"):
+            self.assertGreaterEqual(kpis[key], 0)
+        self.assertAlmostEqual(kpis["executionTimeMs"],
+                               kpis["preOptimizationTimeMs"] +
+                               kpis["algorithmExecutionTimeMs"] +
+                               kpis["postOptimizationTimeMs"])
         self.assertEqual([x[0] for x in calls], ["precheck", "translate"])
         self.assertEqual(request, original)
 

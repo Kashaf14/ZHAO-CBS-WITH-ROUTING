@@ -77,15 +77,22 @@ def get_capabilities():
     }
 
 
-def execute_optimization(usecase, class_mapping=None):
-    """Measure only the numerical solver, preserving the established KPI boundary."""
+def execute_optimization(usecase, class_mapping=None, *, timings=None):
+    """Measure the numerical solver; preserve existing CPU/RSS sampling for now."""
     process = psutil.Process()
     memory_before = process.memory_info().rss
     cpu_before = process.cpu_times()
     start_time = time.perf_counter()
+    if timings is not None:
+        timings["algorithm_started_at"] = start_time
 
     try:
-        result = optimizer.optimize(usecase)
+        try:
+            result = optimizer.optimize(usecase)
+        finally:
+            algorithm_finished_at = time.perf_counter()
+            if timings is not None:
+                timings["post_started_at"] = algorithm_finished_at
     except ValueError as exc:
         message = str(exc)
 
@@ -123,7 +130,7 @@ def execute_optimization(usecase, class_mapping=None):
                 },
             ) from exc
     
-    execution_time = time.perf_counter() - start_time
+    execution_time = algorithm_finished_at - start_time
     cpu_after = process.cpu_times()
     memory_after = process.memory_info().rss
 
@@ -142,8 +149,28 @@ def execute_optimization(usecase, class_mapping=None):
     return result
 
 
+def attach_workflow_timings(response, timings):
+    """Attach optional phase timings to a returned response, excluding lock wait."""
+    finished_at = time.perf_counter()
+    started_at = timings["started_at"]
+    algorithm_started_at = timings.get("algorithm_started_at")
+    post_started_at = timings["post_started_at"]
+    pre_finished_at = (algorithm_started_at if algorithm_started_at is not None
+                       else post_started_at)
+    kpis = response.setdefault("kpis", {})
+    kpis.update({
+        "preOptimizationTimeMs": (pre_finished_at - started_at) * 1000,
+        "postOptimizationTimeMs": (finished_at - post_started_at) * 1000,
+        "executionTimeMs": (finished_at - started_at) * 1000,
+    })
+    if algorithm_started_at is not None:
+        kpis["algorithmExecutionTimeMs"] = (post_started_at - algorithm_started_at) * 1000
+    return response
+
+
 def optimize(payload: dict):
     with optimization_lock:
+        timings = {"started_at": time.perf_counter()}
         try:
             usecase = build_usecase_from_payload(payload)
             # Experimental single-output-port analysis, OFF by default.
@@ -181,20 +208,24 @@ def optimize(payload: dict):
             incomplete_checks = validate_cbs_request(payload, usecase, optimizer)
         except CBSDeadlineInfeasibleError as exc:
             # Return proven infeasibility without running the solver.
-            return add_incomplete_deadline_diagnostics(
+            timings["post_started_at"] = time.perf_counter()
+            response = add_incomplete_deadline_diagnostics(
                 build_deadline_infeasible_response(payload, exc.violations),
                 exc.incomplete_checks,
             )
+            return attach_workflow_timings(response, timings)
 
         except CBSPhysicalCapacityError as exc:
             # Return proven physical overload without running the solver.
-            return add_incomplete_deadline_diagnostics(
+            timings["post_started_at"] = time.perf_counter()
+            response = add_incomplete_deadline_diagnostics(
                 build_capacity_no_solution_response(
                     payload, proven=True,
                     details={"capacityViolations": exc.violations},
                 ),
                 getattr(exc, "incomplete_checks", []),
             )
+            return attach_workflow_timings(response, timings)
 
         except (CBSResponseConversionError, ValueError, KeyError, TypeError, IndexError) as exc:
             raise CBSWorkflowError(
@@ -216,11 +247,11 @@ def optimize(payload: dict):
             ) from exc
 
         # Numerical optimization only; preparation and validation are excluded.
-        result = execute_optimization(usecase, mapping)
+        result = execute_optimization(usecase, mapping, timings=timings)
 
         # Report reservation failure without claiming proven infeasibility.
         if "capacityRejection" in result:
-            return add_incomplete_deadline_diagnostics(
+            response = add_incomplete_deadline_diagnostics(
                 build_capacity_no_solution_response(
                     payload, proven=False,
                     details={"reservationFailure": result["capacityRejection"]},
@@ -228,11 +259,11 @@ def optimize(payload: dict):
                 ),
                 incomplete_checks,
             )
-
+            return attach_workflow_timings(response, timings)
 
         # Report unresolved deadline dependencies without claiming infeasibility.
         if "dependencyRejection" in result:
-            return add_incomplete_deadline_diagnostics(
+            response = add_incomplete_deadline_diagnostics(
                 build_dependency_no_solution_response(
                     payload,
                     details=result["dependencyRejection"],
@@ -240,6 +271,7 @@ def optimize(payload: dict):
                 ),
                 incomplete_checks,
             )
+            return attach_workflow_timings(response, timings)
 
         # generated routes are included in changes field of the optimization response.
         # using these changes is the responsibility of the consumer.
@@ -248,12 +280,13 @@ def optimize(payload: dict):
             # validates each portClassGroups.srClass against the input request.
             result = restore_client_classes_in_cbs_result(result, mapping)
             prepared = validate_generated_result(payload, result)
-            return add_incomplete_deadline_diagnostics(
+            response = add_incomplete_deadline_diagnostics(
                 build_cbs_response_v13(
                     payload, result, prepared=prepared, generated_routes=generated_routes,
                 ),
                 incomplete_checks,
             )
+            return attach_workflow_timings(response, timings)
         except (CBSResponseConversionError, ValueError) as exc:
             raise CBSWorkflowError(
                 status_code=422,
