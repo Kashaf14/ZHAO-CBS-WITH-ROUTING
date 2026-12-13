@@ -7,7 +7,7 @@ from resource_measurement import ResourceMeasurement
 
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 from optimization.cbs import CBSOptimizer, CBSDeadlineDependencyError
-from optimization.cbs_multiclass_math import CBSCapacityError
+from optimization.cbs_multiclass_math import CBSCapacityError, CBSSolverLimitationError
 from optimizer_metadata import NAME, REQUIRES_ROUTES, ROUTING_ENABLED
 from post_optimization.preparation.response_adapter import build_cbs_response_v13
 from post_optimization.validation.response_validator import (
@@ -32,6 +32,7 @@ from pre_optimization.validation.capacity_feasibility import (
 
 from post_optimization.preparation.infeasibility_response import (
     build_capacity_no_solution_response, build_dependency_no_solution_response,
+    build_solver_limitation_response,
 )
 class CBSWorkflowError(Exception):
     """A workflow rejection translated into the existing HTTP error at the boundary."""
@@ -93,7 +94,8 @@ def execute_optimization(usecase, class_mapping=None, *, timings=None):
     except ValueError as exc:
         message = str(exc)
 
-        if isinstance(exc, (CBSCapacityError, CBSDeadlineDependencyError)):
+        if isinstance(exc, (CBSCapacityError, CBSDeadlineDependencyError,
+                            CBSSolverLimitationError)):
             diagnostics = dict(exc.details)
 
             # Preserve the original client traffic class.
@@ -111,11 +113,14 @@ def execute_optimization(usecase, class_mapping=None, *, timings=None):
                     diagnostics["clientTrafficClass"] = client_class
 
             # Preserve the solver rejection and continue KPI collection.
-            rejection_key = (
-                "capacityRejection" if isinstance(exc, CBSCapacityError)
-                else "dependencyRejection"
-            )
-            result = {rejection_key: diagnostics}
+            if isinstance(exc, CBSSolverLimitationError):
+                result = {"solverLimitation": diagnostics, "limitationCode": exc.code}
+            else:
+                rejection_key = (
+                    "capacityRejection" if isinstance(exc, CBSCapacityError)
+                    else "dependencyRejection"
+                )
+                result = {rejection_key: diagnostics}
 
         else:
             # Keep other optimization failures unchanged.
@@ -242,6 +247,17 @@ def optimize(payload: dict):
                     payload, proven=False,
                     details={"reservationFailure": result["capacityRejection"]},
                     kpis=result["kpis"],
+                ),
+                incomplete_checks,
+            )
+            return attach_workflow_timings(response, timings, resource_measurement)
+
+        # Report a recognized solver limitation without claiming infeasibility.
+        if "solverLimitation" in result:
+            response = add_incomplete_deadline_diagnostics(
+                build_solver_limitation_response(
+                    payload, code=result["limitationCode"],
+                    details=result["solverLimitation"], kpis=result["kpis"],
                 ),
                 incomplete_checks,
             )

@@ -18,7 +18,9 @@ from __future__ import annotations
 
 import math
 
-from .cbs_multiclass_math import calculate_class_cbs
+from .cbs_multiclass_math import (
+    CBSCapacityError, CBSSolverLimitationError, calculate_class_cbs,
+)
 from .cbs_priority_dependencies import higher_priority_for_port, priority_index
 
 
@@ -200,7 +202,16 @@ def _solve_class(optimizer, cls, usecase, all_contexts, previously_solved):
             if any(p is None for p in pred_values) and any(
                 p is not None for p in pred_values
             ):
-                raise ValueError(f"Mixed source/transit group is not supported: {key}")
+                raise CBSSolverLimitationError(
+                    "CBS_MIXED_SOURCE_TRANSIT_LIMIT",
+                    f"Mixed source/transit group is not supported: {key}", cls,
+                    details={"nodeId": key[0], "egressPortId": key[1],
+                             "solverTrafficClass": cls,
+                             "sourceStreamIds": sorted({p["stream"] for p in group["streamPositions"]
+                                                        if p.get("predecessor") is None}),
+                             "transitStreamIds": sorted({p["stream"] for p in group["streamPositions"]
+                                                         if p.get("predecessor") is not None})},
+                )
             predecessors = {
                 (p["node"], p["port"], cls)
                 for p in pred_values if p is not None
@@ -225,24 +236,46 @@ def _solve_class(optimizer, cls, usecase, all_contexts, previously_solved):
 
             solutions = []
             for x_ns, y_bits in points:
-                parameters = calculate_class_cbs(
-                    x_ns=x_ns,
-                    y_bits=y_bits,
-                    local_deadline_ns=group["requiredDeadlineNs"],
-                    own_max_frame_bits=group["maxFrameBits"],
-                    lower_priority_max_frame_bits=group["blockingFrameBits"],
-                    link_speed_bps=group["linkSpeedBps"],
-                    higher_priority_classes=hp,
-                    port_class=(group["node"], group["port"], group["srClass"]),
-                )
+                try:
+                    parameters = calculate_class_cbs(
+                        x_ns=x_ns,
+                        y_bits=y_bits,
+                        local_deadline_ns=group["requiredDeadlineNs"],
+                        own_max_frame_bits=group["maxFrameBits"],
+                        lower_priority_max_frame_bits=group["blockingFrameBits"],
+                        link_speed_bps=group["linkSpeedBps"],
+                        higher_priority_classes=hp,
+                        port_class=(group["node"], group["port"], group["srClass"]),
+                    )
+                except (CBSCapacityError, CBSSolverLimitationError) as exc:
+                    exc.details["contributingStreamIds"] = sorted({
+                        p["stream"] for p in group["streamPositions"]
+                    })
+                    raise
                 solutions.append((parameters.idle_slope_bps, x_ns, y_bits, parameters))
             slope, _, _, chosen = max(solutions, key=lambda row: row[0])
             # Minimum long-term service rate is required for stability.
             # Do not modify Zhao's deadline-bound calculation.
+            before_floor = slope
             if slope <= group["aggregateRhoBps"]:
                 slope = math.nextafter(float(group["aggregateRhoBps"]), math.inf)
-            if slope + sum(h.idle_slope_bps for h in hp) >= group["linkSpeedBps"]:
-                raise ValueError(f"CBS reservation exceeds residual link capacity: {key}")
+            higher_sum = sum(h.idle_slope_bps for h in hp)
+            if not math.isfinite(slope):
+                raise ValueError("Non-finite CBS reservation after rate floor")
+            if slope + higher_sum >= group["linkSpeedBps"]:
+                reason = f"CBS reservation exceeds residual link capacity: {key}"
+                raise CBSCapacityError(reason, cls, details={
+                    "message": reason, "nodeId": key[0], "egressPortId": key[1],
+                    "solverTrafficClass": cls,
+                    "calculatedIdleSlopeMbps": slope / 1_000_000,
+                    "idleSlopeBeforeRateFloorMbps": before_floor / 1_000_000,
+                    "aggregateTrafficRateMbps": group["aggregateRhoBps"] / 1_000_000,
+                    "availableLinkCapacityMbps": (group["linkSpeedBps"] - higher_sum) / 1_000_000,
+                    "physicalLinkCapacityMbps": group["linkSpeedBps"] / 1_000_000,
+                    "higherPriorityReservationsMbps": higher_sum / 1_000_000,
+                    "requiredLocalDeadlineNs": group["requiredDeadlineNs"],
+                    "contributingStreamIds": sorted({p["stream"] for p in group["streamPositions"]}),
+                })
 
             # The CBS service latency is independent of the current class's
             # idleSlope, but the credits and actual delay must be recomputed.
@@ -271,7 +304,24 @@ def _solve_class(optimizer, cls, usecase, all_contexts, previously_solved):
             pending.remove(key)
             progressed = True
         if not progressed:
-            raise ValueError(f"Unresolved/cyclic {cls} port dependencies: {sorted(pending)}")
+            blockers = [
+                {"nodeId": key[0], "egressPortId": key[1],
+                 "streamId": p["stream"],
+                 "waitingFor": {"nodeId": p["predecessor"]["node"],
+                                "egressPortId": p["predecessor"]["port"]}}
+                for key in sorted(pending) for p in index[key]["streamPositions"]
+                if p.get("predecessor") is not None and
+                (p["predecessor"]["node"], p["predecessor"]["port"], cls) in pending
+            ]
+            raise CBSSolverLimitationError(
+                "CBS_UNRESOLVED_PORT_DEPENDENCIES",
+                f"Unresolved/cyclic {cls} port dependencies: {sorted(pending)}", cls,
+                details={"solverTrafficClass": cls,
+                         "unresolvedPortGroups": [
+                             {"nodeId": key[0], "egressPortId": key[1]} for key in sorted(pending)],
+                         "blockingDependencies": blockers,
+                         "contributingStreamIds": sorted({b["streamId"] for b in blockers})},
+            )
 
     rows = optimizer.calculate_shared_stream_delays(contexts, groups)
     return contexts, groups, rows

@@ -167,6 +167,14 @@ def build_dependency_no_solution_response(request, *, details, kpis=None):
     }
 
 
+def build_solver_limitation_response(request, *, code, details, kpis=None):
+    """Standardized unsuccessful result; no claim of proven infeasibility."""
+    response = build_dependency_no_solution_response(request, details=details, kpis=kpis)
+    response["outcome"]["details"] = {"solverLimitation": details}
+    response["warnings"] = [{"code": code, "message": details["message"]}]
+    return response
+
+
 def add_incomplete_deadline_diagnostics(response, checks):
     """Preserve the existing outcome; report incomplete prechecks separately."""
     if checks:

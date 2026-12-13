@@ -133,3 +133,102 @@ def check_deadline(stream, path_links, *, nodes, devices, traffic):
         if deadline_ns < lower_bound else None
     )
     return violation, diagnostic if missing else None
+
+
+# INITIALIZE deadline_violations = []
+# INITIALIZE incomplete_checks = []
+
+# FOR each stream in OptimizerRequest:
+
+#     STEP 1: Check stream eligibility
+
+#         Skip removed streams
+#         Skip streams outside CBS optimization scope
+#         Skip streams with changeable routes or endpoints
+#         Preserve existing single-port benchmark exclusion
+
+#     STEP 2: Extract stream parameters
+
+#         stream_id
+#         traffic_class_id
+#         max_frame_size
+#         assigned_e2e_deadline
+#         serialization_overhead
+
+#     STEP 3: Resolve the complete physical route
+
+#         Identify all directed physical links
+#         Identify all traversed bridges
+
+#     STEP 4: Calculate total transmission delay
+
+#         transmission_delay = 0
+
+#         FOR each physical link:
+
+#             Extract link capacity in bits/s
+
+#             transmission_delay +=
+#                 (frame_size_bits × 10^9) / link_capacity_bps
+
+#     STEP 5: Calculate total propagation delay
+
+#         propagation_delay = 0
+
+#         FOR each physical link:
+
+#             propagation_delay += link_propagation_delay
+
+#     STEP 6: Calculate total processing delay
+
+#         processing_delay = 0
+
+#         FOR each traversed bridge:
+
+#             Extract fixed or minimum processing delay
+#             processing_delay += bridge_processing_delay
+
+#         IF required information is missing:
+
+#             Record incomplete check
+#             Include only established delay components
+#             Never invent missing delay values
+
+#     STEP 7: Calculate minimum E2E latency
+
+#         minimum_latency =
+#             transmission_delay +
+#             propagation_delay +
+#             processing_delay
+
+#     STEP 8: Compare against assigned deadline
+
+#         IF assigned_e2e_deadline < minimum_latency:
+
+#             Record violation containing:
+#                 stream_id
+#                 traffic_class_id
+#                 assigned_e2e_deadline
+#                 minimum_latency
+#                 transmission_delay
+#                 propagation_delay
+#                 processing_delay
+#                 latency_model = store-and-forward
+#                 reason = DEADLINE_INFEASIBLE
+
+# STEP 9: Return result
+
+#     IF deadline_violations is not empty:
+
+#         Return OptimizerResponse v1.3:
+#             status = noSolutionFound
+#             feasibility = infeasible
+#             terminationReason = infeasibilityProven
+#             deadlineStatus = violated
+#             details = all deadline violations
+
+#     ELSE:
+
+#         Report incomplete checks, if any
+#         Continue existing physical capacity precheck
+#         Continue Zhao numerical optimization

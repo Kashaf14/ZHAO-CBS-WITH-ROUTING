@@ -63,6 +63,17 @@ class CBSCapacityError(ValueError):
         self.details = dict(details) if details is not None else {"message": message}
 
 
+class CBSSolverLimitationError(ValueError):
+    """Expected solver rejection; does not prove network-wide infeasibility."""
+
+    def __init__(self, code, message, solver_class=None, *, details=None):
+        super().__init__(message)
+        self.code = code
+        self.solver_class = solver_class
+        self.details = {**(details or {}), "message": message,
+                        "classification": "algorithmLimitation"}
+
+
 def calculate_class_cbs(
     *,
     x_ns: float,
@@ -122,8 +133,33 @@ def calculate_class_cbs(
         lower_priority_max_frame_bits - higher_credit_min_sum
     ) / residual_capacity
     available_s = (local_deadline_ns + x_ns) / 1_000_000_000 - service_latency_s
-    if not math.isfinite(available_s) or available_s <= 0:
-        raise ValueError("Deadline plus x is insufficient for CBS service latency")
+    if not math.isfinite(available_s):
+        raise ValueError("Non-finite CBS service latency budget")
+    if available_s <= 0:
+        details = {
+            "requiredLocalDeadlineNs": local_deadline_ns,
+            "xNs": x_ns,
+            "yBits": y_bits,
+            "serviceLatencyNs": service_latency_s * 1_000_000_000,
+            "availableTimeNs": available_s * 1_000_000_000,
+            "lowerPriorityMaxFrameBits": lower_priority_max_frame_bits,
+            "higherPriorityCreditMinSumBits": higher_credit_min_sum,
+            "higherPriorityReservationsMbps": higher_idle_slope_sum / 1_000_000,
+            "availableLinkCapacityMbps": residual_capacity / 1_000_000,
+            "physicalLinkCapacityMbps": link_speed_bps / 1_000_000,
+        }
+        if not all(math.isfinite(value) for value in details.values()):
+            raise ValueError("Non-finite CBS service latency diagnostics")
+        solver_class = None
+        if port_class is not None:
+            node, port, solver_class = port_class
+            details.update(nodeId=node, egressPortId=port,
+                           solverTrafficClass=solver_class)
+        raise CBSSolverLimitationError(
+            "CBS_SERVICE_LATENCY_LIMIT",
+            "Deadline plus x is insufficient for CBS service latency",
+            solver_class, details=details,
+        )
 
     idle_slope_bps = y_bits / available_s
     if not math.isfinite(idle_slope_bps) or idle_slope_bps <= 0:
