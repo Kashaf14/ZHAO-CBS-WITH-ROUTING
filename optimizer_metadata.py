@@ -25,6 +25,4 @@ else:
     OPTIMIZER_ID = "zhao-cbs"
     NAME = "Zhao CBS"
 
-VERSION = os.environ.get(
-    "CBS_OPTIMIZER_VERSION", "unversioned"
-)
+VERSION = '1.0.0'
