@@ -32,7 +32,7 @@ from test_cbs_nclass_parity import make_request
 from test_cbs_nclass_background import append_m3
 
 FIXTURE = Path(os.environ.get("CBS_TC1_REQUEST") or (
-    ROOT.parent / "tsn-optimization-contracts" / "tests" / "request"
+    ROOT.parent / "OaaS-contracts-and-validation" / "tests" / "request"
     / "valid" / "cbs-paper-tc1-full-8flow-contract.json"
 ))
 OUT = ROOT / "tests" / "regression" / "evidence" / "cbs_step17_pre_dispatch_baseline.json"
