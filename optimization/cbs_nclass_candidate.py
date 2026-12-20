@@ -116,16 +116,20 @@ def _cbs_egress_context(optimizer, stream, usecase):
 
 
 def _stream_context(optimizer, stream, usecase):
-    """Prepare the same Zhao Theorem-1 inputs for every SR class."""
+    """Prepare stream inputs for class-level deadline decomposition."""
+
     context = _cbs_egress_context(optimizer, stream, usecase)
-    burst = stream["maxFrameSize"] * 8  # Single frame per interval only.
+
+    burst = stream["maxFrameSize"] * 8
     rho = burst * _NS_PER_S / stream["interval"]
+
     ports = context["egressPorts"]
+
     if not ports:
-        raise ValueError(f"No egress ports for stream {stream['name']}")
-    local = optimizer.calculate_local_deadlines(
-        burst, rho, stream["maxLatency"], len(ports)
-    )
+        raise ValueError(
+            f"No egress ports for stream {stream['name']}"
+        )
+
     return {
         **context,
         "deadline": stream["maxLatency"],
@@ -135,8 +139,6 @@ def _stream_context(optimizer, stream, usecase):
         "burstBits": burst,
         "rhoBps": rho,
         "beMaxFrameBits": stream["beMaxFrameSize"] * 8,
-        "localDeadlinesNs": local,
-        "portBurstsBits": optimizer.calculate_port_bursts(burst, rho, local),
     }
 
 
@@ -222,7 +224,7 @@ def _solve_class(optimizer, cls, usecase, all_contexts, previously_solved):
 
             hp = higher_priority_for_port(group, all_class_groups)
             if predecessors:
-                curve = optimizer.build_shared_m1_arrival_curve(
+                curve = optimizer.build_shared_arrival_curve(
                     group, [index[p] for p in sorted(predecessors)]
                 )
                 points = _breakpoints(optimizer, curve)

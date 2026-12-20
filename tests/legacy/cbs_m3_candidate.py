@@ -102,7 +102,7 @@ def _calculate_m3(optimizer, usecase, higher_result):
 
             higher = higher_priority_for_port(group, all_class_groups)
             if predecessors:
-                curve = optimizer.build_shared_m1_arrival_curve(
+                curve = optimizer.build_shared_arrival_curve(
                     group, [by_key[p] for p in sorted(predecessors)]
                 )
                 candidates = _breakpoints(optimizer, curve)

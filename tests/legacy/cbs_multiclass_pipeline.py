@@ -12,18 +12,18 @@ import math
 from optimization.cbs_multiclass_math import calculate_class_cbs
 from optimization.cbs_priority_dependencies import higher_priority_for_port
 
-
 def _m2_stream_context(optimizer, stream, usecase):
     """Construct grouping inputs for the legacy M2 calculation."""
+
     context = optimizer.build_stream_topology_context(
-        stream, usecase.links, getattr(usecase, "fixed_routes", None)
+        stream,
+        usecase.links,
+        getattr(usecase, "fixed_routes", None)
     )
+
     burst_bits = stream["maxFrameSize"] * 8
     rho_bps = burst_bits * 1_000_000_000 / stream["interval"]
-    ports = context["egressPorts"]
-    preliminary = optimizer.calculate_local_deadlines(
-        burst_bits, rho_bps, stream["maxLatency"], len(ports)
-    )
+
     return {
         **context,
         "deadline": stream["maxLatency"],
@@ -33,10 +33,7 @@ def _m2_stream_context(optimizer, stream, usecase):
         "burstBits": burst_bits,
         "rhoBps": rho_bps,
         "beMaxFrameBits": stream["beMaxFrameSize"] * 8,
-        "localDeadlinesNs": preliminary,
-        "portBurstsBits": optimizer.calculate_port_bursts(burst_bits, rho_bps, preliminary),
     }
-
 
 def _arrival_at(curve, x_s):
     """Equation 11: sum of minimum flow, link and CBS shaping bounds."""
@@ -120,7 +117,7 @@ def _calculate_m2(optimizer, usecase, m1_result):
 
             hp = higher_priority_for_port(group, all_class_groups)
             if predecessors:
-                curve = optimizer.build_shared_m1_arrival_curve(
+                curve = optimizer.build_shared_arrival_curve(
                     group, [groups_by_key[p] for p in sorted(predecessors)]
                 )
                 candidates = _breakpoints(optimizer, curve)

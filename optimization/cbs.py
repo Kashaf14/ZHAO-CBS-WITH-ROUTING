@@ -176,9 +176,7 @@ class CBSOptimizer:
                         "aggregateBurstBits": 0,
                         "maxFrameBits": 0,
                         "linkSpeedBps": port["linkSpeedBps"],
-                        "streamDeadlines": [],
                         "beMaxFrameBits": 0,
-                        "streamBursts": [],
                         "streamPositions": [],
                     }
 
@@ -199,20 +197,11 @@ class CBSOptimizer:
                     context["burstBits"]
                 )
 
-                groups[key]["streamDeadlines"].append({
-                    "stream": context["stream"],
-                    "deadlineNs": context["localDeadlinesNs"][port["h"]]
-                })
 
                 groups[key]["beMaxFrameBits"] = max(
                     groups[key]["beMaxFrameBits"],
                     context["beMaxFrameBits"]
                 )
-
-                groups[key]["streamBursts"].append({
-                    "stream": context["stream"],
-                    "burstBits": context["portBurstsBits"][port["h"]]
-                })
 
                 h = port["h"]
 
@@ -232,19 +221,6 @@ class CBSOptimizer:
                     "h": h,
                     "predecessor": predecessor
                 })
-
-        for group in groups.values():
-
-            group["requiredDeadlineNs"] = min(
-                item["deadlineNs"]
-                for item in group["streamDeadlines"]
-            )
-
-            group["aggregatePortBurstBits"] = sum(
-                item["burstBits"]
-                for item in group["streamBursts"]
-            )
-
         return list(groups.values())
 
     # implements the current Th-1 / C1 + C2 logic at class/network level and calculates local deadlines for each relevant egress port
@@ -514,81 +490,77 @@ class CBSOptimizer:
         return final_deadlines
 
     # recalculates the burst seen at downstream ports using the delays assigned by Th-1.
+   
     def update_group_bursts_from_theorem1(
         self,
         stream_contexts,
         port_class_groups
     ):
+        """Use final class deadlines for burst propagation and diagnostics."""
 
-        context_map = {
-            context["stream"]: context
-            for context in stream_contexts
-        }
+        groups = {}
 
-        group_map = {
-            (
+        for group in port_class_groups:
+            key = (
                 group["node"],
                 group["port"],
                 group["srClass"]
-            ): group
-            for group in port_class_groups
-        }
+            )
 
-        for group in port_class_groups:
+            groups[key] = group
 
-            updated_stream_bursts = []
+            group["streamDeadlines"] = []
+            group["streamBursts"] = []
 
-            for position in group["streamPositions"]:
+        for context in stream_contexts:
 
-                stream_name = position["stream"]
-                context = context_map[stream_name]
-                h = position["h"]
+            context["localDeadlinesNs"] = []
+            context["portBurstsBits"] = []
 
-                rho_per_ns = (
-                    context["rhoBps"]
-                    / 1_000_000_000
+            previous_delay_ns = 0
+            rho_per_ns = context["rhoBps"] / 1_000_000_000
+
+            for port in context["egressPorts"]:
+
+                key = (
+                    port["node"],
+                    port["port"],
+                    context["srClass"]
                 )
 
-                previous_delay_ns = 0
+                group = groups[key]
 
-                # Sum Theorem-1 deadlines before this port
-                for previous_port in context["egressPorts"][:h]:
+                deadline_ns = group["theorem1DeadlineNs"]
 
-                    previous_key = (
-                        previous_port["node"],
-                        previous_port["port"],
-                        context["srClass"]
-                    )
-
-                    previous_group = group_map[
-                        previous_key
-                    ]
-
-                    previous_delay_ns += (
-                        previous_group[
-                            "theorem1DeadlineNs"
-                        ]
-                    )
-
-                propagated_burst_bits = (
+                burst_bits = (
                     context["burstBits"]
                     + rho_per_ns * previous_delay_ns
                 )
 
-                updated_stream_bursts.append({
-                    "stream": stream_name,
-                    "rhoBps": context["rhoBps"],
-                    "burstBits": propagated_burst_bits,
-                    "maxFrameBits": context["frameSize"] * 8
+                # Store the actual per-stream diagnostic values.
+                context["localDeadlinesNs"].append(deadline_ns)
+                context["portBurstsBits"].append(burst_bits)
+
+                group["streamDeadlines"].append({
+                    "stream": context["stream"],
+                    "deadlineNs": deadline_ns,
                 })
 
-            group["streamBursts"] = (
-                updated_stream_bursts
-            )
+                group["streamBursts"].append({
+                    "stream": context["stream"],
+                    "rhoBps": context["rhoBps"],
+                    "burstBits": burst_bits,
+                    "maxFrameBits": context["frameSize"] * 8,
+                })
+
+                # Only preceding ports contribute to the next burst.
+                previous_delay_ns += deadline_ns
+
+        for group in port_class_groups:
 
             group["aggregatePortBurstBits"] = sum(
                 item["burstBits"]
-                for item in updated_stream_bursts
+                for item in group["streamBursts"]
             )
 
         return port_class_groups
@@ -666,7 +638,7 @@ class CBSOptimizer:
         return port_class_groups
 
     # Build one arrival envelope from all predecessors of this port and class.
-    def build_shared_m1_arrival_curve(
+    def build_shared_arrival_curve(
         self,
         current_group,
         predecessor_groups
@@ -851,63 +823,6 @@ class CBSOptimizer:
 
         return candidates
 
-    # Preliminary per-stream deadlines, before class-level decomposition.
-    def calculate_local_deadlines(self, burst_bits, rho_bps, deadline_ns, port_count):
-
-        # Convert rate from bits/sec to bits/ns
-        rho_per_ns = rho_bps / 1_000_000_000
-
-        def build_deadlines(d0):
-            deadlines = [d0]
-
-            for _ in range(1, port_count):
-                previous_delay = sum(deadlines)
-
-                dh = d0 * (
-                    burst_bits + rho_per_ns * previous_delay
-                ) / burst_bits
-
-                deadlines.append(dh)
-
-            return deadlines
-
-        # Find maximum d0 satisfying end-to-end deadline
-        low = 0
-        high = deadline_ns
-
-        for _ in range(100):
-            mid = (low + high) / 2
-
-            deadlines = build_deadlines(mid)
-
-            if sum(deadlines) <= deadline_ns:
-                low = mid
-            else:
-                high = mid
-
-        return build_deadlines(low)
-    
-    def calculate_port_bursts(
-        self,
-        burst_bits,
-        rho_bps, # arrival rate
-        local_deadlines
-    ):
-        port_bursts = []
-        previous_delay_ns = 0
-
-        for deadline_ns in local_deadlines:
-
-            burst_at_port = (
-                burst_bits
-                + rho_bps * (previous_delay_ns / 1_000_000_000)
-            )
-
-            port_bursts.append(burst_at_port)
-
-            previous_delay_ns += deadline_ns
-
-        return port_bursts
 
 
     def calculate_shared_stream_delays(

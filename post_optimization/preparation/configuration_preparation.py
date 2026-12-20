@@ -75,10 +75,9 @@ class PortConfiguration:
         prior.append((rank, slope, int(group["maxFrameBits"]), speed_bps))
         return registers
 
-
 @dataclass(frozen=True)
 class PreparedCBSQueue:
-    """Finished device-compatible values, independent of response serialization."""
+    """Prepared CBS values and existing queue settings."""
 
     node_id: str
     port_id: str
@@ -89,6 +88,9 @@ class PreparedCBSQueue:
     hi_credit_bytes: int
     lo_credit_magnitude_bytes: int
 
+    # below 2 fields store the existing scheduling mechanism and CBS configuration.
+    existing_scheduling: str | None = None
+    previous_cbs: dict[str, Any] | None = None
 
 def prepare_cbs_configuration(
     request: dict[str, Any], legacy: dict[str, Any],

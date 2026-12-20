@@ -69,14 +69,20 @@ def validate_generated_result(request: dict[str, Any], legacy: dict[str, Any]) -
         configured_port_speeds[port_key] = speed_bps
         # seen_queue_targets above already prevents two optimized classes sharing a queue.
         configured_slopes_by_port.setdefault(port_key, {})[queue_id] = slope
+
         registers = configured.registers(group, slope, speed_bps, label)
+
+        existing_queue, baseline_cbs = validate_existing_queue_config(
+            port_cfg, queue_id, label
+        )
+
         prepared.append(PreparedCBSQueue(
             node_id, port_id, traffic_class, queue_id, slope,
             registers["sendSlopeBps"], registers["hiCreditBytes"],
             registers["loCreditBytes"],
+            existing_scheduling=existing_queue.get("scheduling"),
+            previous_cbs=dict(baseline_cbs[0]) if baseline_cbs else {}, # empty dictionary {} means the queue was checked and has no existing CBS entry. None means baseline information was never supplied.
         ))
-
-        validate_existing_queue_config(port_cfg, queue_id, label)
 
     # Algorithm: check the aggregate reservation after hardware rounding.
     algorithm_validator.validate_link_capacity(
