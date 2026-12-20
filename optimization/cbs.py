@@ -128,9 +128,6 @@ class CBSOptimizer:
         links,
         fixed_routes=None
     ):
-        talker = stream["tlkrPssblPlcmnt"][0]
-        listener = stream["lstnsrPssblPlcmnt"][0][0]
-
         path, path_links = self.resolve_stream_path(
             stream,
             links,
@@ -823,8 +820,6 @@ class CBSOptimizer:
 
         return candidates
 
-
-
     def calculate_shared_stream_delays(
         self,
         stream_contexts,
@@ -878,7 +873,6 @@ class CBSOptimizer:
 
         return results
     
- 
     def optimize(self, usecase):
         """Compute CBS using the priority-ordered N-class solver.
 

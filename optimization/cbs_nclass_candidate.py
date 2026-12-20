@@ -115,6 +115,7 @@ def _cbs_egress_context(optimizer, stream, usecase):
     return context
 
 
+# dictionary containing information about a stream
 def _stream_context(optimizer, stream, usecase):
     """Prepare stream inputs for class-level deadline decomposition."""
 
@@ -166,8 +167,8 @@ def _breakpoints(optimizer, curve):
 def _solve_class(optimizer, cls, usecase, all_contexts, previously_solved):
     """Solve one SR class after all higher-priority targets have been solved."""
     contexts = [
-        _stream_context(optimizer, s, usecase)
-        for s in usecase.streams if s["srClass"] == cls
+        context for context in all_contexts
+        if context["srClass"] == cls
     ]
     groups = optimizer.group_streams_by_port_class(contexts)
     if not groups:
