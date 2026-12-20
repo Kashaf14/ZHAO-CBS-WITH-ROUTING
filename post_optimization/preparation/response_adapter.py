@@ -15,6 +15,9 @@ from typing import Any
 from optimizer_metadata import OPTIMIZER_ID, NAME, VERSION
 
 from post_optimization.preparation.configuration_preparation import PreparedCBSQueue
+from post_optimization.validation import (
+    CBSResponseConversionError as CBSResponseConversionError,
+)
 
 from post_optimization.validation.response_validator import (
     validate_unique_config_match,

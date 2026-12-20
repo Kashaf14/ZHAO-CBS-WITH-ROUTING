@@ -66,41 +66,41 @@ class TestDeadlineDependencies(unittest.TestCase):
         self.assertTrue(all(value > 0 for value in deadlines.values()))
 
 
-        def test_shared_deadline_diagnostics(self):
-            streams = self.contexts[:2]
+    def test_shared_deadline_diagnostics(self):
+        streams = self.contexts[:2]
 
-            groups = self.optimizer.group_streams_by_port_class(
-                streams
-            )
+        groups = self.optimizer.group_streams_by_port_class(
+            streams
+        )
 
-            deadlines = self.optimizer.calculate_class_local_deadlines(
-                streams, groups, "M1"
-            )
+        deadlines = self.optimizer.calculate_class_local_deadlines(
+            streams, groups, "M1"
+        )
 
-            self.optimizer.update_group_bursts_from_theorem1(
-                streams, groups
-            )
+        self.optimizer.update_group_bursts_from_theorem1(
+            streams, groups
+        )
 
-            shared = deadlines[("B", "P1", "M1")]
+        shared = deadlines[("B", "P1", "M1")]
 
+        self.assertEqual(
+            streams[0]["localDeadlinesNs"][2], shared
+        )
+
+        self.assertEqual(
+            streams[1]["localDeadlinesNs"][1], shared
+        )
+
+        for stream in streams:
             self.assertEqual(
-                streams[0]["localDeadlinesNs"][2], shared
+                stream["portBurstsBits"][0],
+                stream["burstBits"]
             )
 
-            self.assertEqual(
-                streams[1]["localDeadlinesNs"][1], shared
+            self.assertLessEqual(
+                sum(stream["localDeadlinesNs"]),
+                stream["deadline"]
             )
-
-            for stream in streams:
-                self.assertEqual(
-                    stream["portBurstsBits"][0],
-                    stream["burstBits"]
-                )
-
-                self.assertLessEqual(
-                    sum(stream["localDeadlinesNs"]),
-                    stream["deadline"]
-                )
 
     def test_missing_predecessor_group_remains_generic_error(self):
         groups = self.optimizer.group_streams_by_port_class(self.contexts)
