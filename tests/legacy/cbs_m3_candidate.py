@@ -1,29 +1,18 @@
-"""Direct-call, experimental M3 extension of the tested M1+M2 CBS pipeline.
+"""Legacy three-class reference for synthetic M3 regression tests.
 
-This is an EXPERIMENTAL M3 configuration, not a general 3-class capability:
-* M1 and M2 are recalculated from scratch with M3 streams supplied as
-  non-target lower-priority traffic for same-port non-preemptive blocking.
-* M3 is computed after the resulting higher-priority CBS reservations.
-* Fixed unicast routes, one frame per interval, explicitly known BE frame
-  size, configuration only, no mixed source/transit group; no rate-floor
-  fallback or independent NC schedulability verification.
-* It does not register the optimizer for M3 or change response contracts.
-
-Zhao et al. (2024) Eqs. (4), (5), (23), (24) are evaluated by the existing
-`calculate_class_cbs` helper, with higher-priority classes selected by the
-Step 7 port-specific priority selector. Do not claim Zhao TC1 M3 reproduction:
-TC1 has only M1 and M2.
+M3 contributes lower-priority blocking to the M1+M2 calculation before
+its own reservation is computed. Zhao TC1 contains only M1 and M2.
 """
 from __future__ import annotations
 
 from copy import copy
 import math
 
-from .cbs_multiclass_math import calculate_class_cbs
+from optimization.cbs_multiclass_math import calculate_class_cbs
 from .cbs_multiclass_pipeline import (
     _m2_stream_context, _breakpoints, optimize_m1_m2_candidate,
 )
-from .cbs_priority_dependencies import higher_priority_for_port
+from optimization.cbs_priority_dependencies import higher_priority_for_port
 
 
 def _validate_synthetic_m3_domain(usecase):
@@ -162,7 +151,7 @@ def _calculate_m3(optimizer, usecase, higher_result):
 
 
 def optimize_m1_m2_m3_candidate(optimizer, usecase):
-    """Run experimental M1+M2+M3 directly; no Manager capability registration."""
+    """Run the historical three-class configuration for comparison tests."""
     _validate_synthetic_m3_domain(usecase)
     two_classes = copy(usecase)
     two_classes.streams = [s for s in usecase.streams if s["srClass"] in ("M1", "M2")]

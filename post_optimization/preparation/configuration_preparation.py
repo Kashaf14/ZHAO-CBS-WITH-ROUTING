@@ -10,15 +10,12 @@ from fractions import Fraction
 from dataclasses import dataclass
 from typing import Any
 
-
+# The request validator also imports the exception and device helpers here.
 from post_optimization.validation.response_validator import (
     CBSResponseConversionError,
     _get_device_cbs_capabilities, _mapped_egress_queue, _port_index,
     validate_idle_slope_inputs, validate_rounded_idle_slope,
     validate_register_inputs, validate_zhao_priority, validate_priority_order,
-    all_deadlines_reported_satisfied, index_response_baseline,
-    validate_cbs_group, validate_port_speed, validate_existing_queue_config,
-    validate_link_capacity, validate_nonempty_groups,
 )
 
 

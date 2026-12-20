@@ -37,8 +37,6 @@ def _validate_domain(usecase):
         priority_index(cls)  # Reject unknown labels; avoid guessed priority mapping.
     if not 1 <= len(requested) <= 7:
         raise ValueError("Zhao experimental solver supports 1..7 active SR classes")
-    # if getattr(usecase, "optimization_task", None) != "configuration":
-    #     raise ValueError("N-class experimental solver supports configuration only")
     routes = getattr(usecase, "fixed_routes", None)
     if not isinstance(routes, dict) or not routes:
         raise ValueError("Explicit fixed unicast routes required")
@@ -164,7 +162,7 @@ def _breakpoints(optimizer, curve):
 
 
 def _solve_class(optimizer, cls, usecase, all_contexts, previously_solved):
-    """Solve one SR class. Called in strictly increasing priority order."""
+    """Solve one SR class after all higher-priority targets have been solved."""
     contexts = [
         _stream_context(optimizer, s, usecase)
         for s in usecase.streams if s["srClass"] == cls
@@ -328,7 +326,7 @@ def _solve_class(optimizer, cls, usecase, all_contexts, previously_solved):
 
 
 def optimize_nclass_candidate(optimizer, usecase):
-    """Direct-call, variable-N CBS calculation; never advertises support to Manager."""
+    """Solve the requested CBS classes in order from highest to lowest priority."""
     ordered_classes = _validate_domain(usecase)
     all_contexts = [
         _stream_context(optimizer, s, usecase) for s in usecase.streams

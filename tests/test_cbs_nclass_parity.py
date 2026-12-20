@@ -21,6 +21,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
 
 from optimization.cbs import CBSOptimizer
 from oaas import get_capabilities
@@ -96,12 +97,12 @@ class TestNClassNumericalParity(unittest.TestCase):
         # optimize() dispatcher (which now calls the generic solver).
         selected = request["optimizationTask"]["scope"]["trafficClasses"]
         if selected == ["M1", "M2"]:
-            from optimization.cbs_multiclass_pipeline import optimize_m1_m2_candidate
+            from legacy.cbs_multiclass_pipeline import optimize_m1_m2_candidate
             old = optimize_m1_m2_candidate(
                 self.optimizer, build_usecase_from_payload(deepcopy(request))
             )
         elif selected == ["M1", "M2", "M3"]:
-            from optimization.cbs_m3_candidate import optimize_m1_m2_m3_candidate
+            from legacy.cbs_m3_candidate import optimize_m1_m2_m3_candidate
             old = optimize_m1_m2_m3_candidate(
                 self.optimizer, build_usecase_from_payload(deepcopy(request))
             )

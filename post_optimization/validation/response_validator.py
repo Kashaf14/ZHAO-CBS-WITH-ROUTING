@@ -13,7 +13,7 @@ from post_optimization.validation import algorithm_validator, device_validator, 
 # Compatibility exports for existing request/preparation callers.
 from post_optimization.validation.algorithm_validator import (
     validate_register_inputs, validate_zhao_priority, validate_priority_order,
-    all_deadlines_reported_satisfied, validate_link_capacity,
+    all_deadlines_reported_satisfied,
 )
 from post_optimization.validation.device_validator import (
     _port_index, _mapped_egress_queue, _get_device_cbs_capabilities,

@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from copy import deepcopy
 import json
-import os
 from pathlib import Path
 import sys
 import unittest
@@ -19,7 +18,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from optimization.cbs import CBSOptimizer
 from oaas import get_capabilities
-from optimization.cbs_m3_candidate import optimize_m1_m2_m3_candidate
+from legacy.cbs_m3_candidate import optimize_m1_m2_m3_candidate
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 from test_cbs_m3_candidate import m3_request_from_tc1
 from test_cbs_m3_response_boundary import with_test_only_mappings

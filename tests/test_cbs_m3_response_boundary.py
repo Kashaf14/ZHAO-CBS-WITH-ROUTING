@@ -1,6 +1,6 @@
 """Step 11: Offline, synthetic M1/M2/M3 response-contract boundary regression.
 
-Requires Step 10 M3 candidate. All PCP-to-queue mappings introduced here are
+The legacy M3 candidate uses synthetic PCP-to-queue mappings. These are
 TEST-ONLY assumptions, not real OpenCNC/device configurations or team approval.
 The original Zhao TC1 fixture remains unchanged on disk. No Manager job runs.
 """
@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from copy import deepcopy
 import json
-import os
 from pathlib import Path
 import sys
 import unittest
@@ -21,7 +20,7 @@ from post_optimization.preparation.response_adapter import CBSResponseConversion
 from post_optimization.preparation.configuration_preparation import prepare_cbs_configuration
 from optimization.cbs import CBSOptimizer
 from oaas import get_capabilities
-from optimization.cbs_m3_candidate import optimize_m1_m2_m3_candidate
+from legacy.cbs_m3_candidate import optimize_m1_m2_m3_candidate
 from tsn_contract_validator.response import validate_common_response
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 from test_cbs_m3_candidate import m3_request_from_tc1

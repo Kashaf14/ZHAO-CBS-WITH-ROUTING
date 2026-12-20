@@ -1,27 +1,20 @@
-"""Experimental M1+M2 CBS *configuration* path for directed, fixed-route TC1-style traffic.
+"""Legacy M1+M2 reference for fixed-route TC1 regression tests.
 
-This module deliberately delegates M1 to the existing, previously regressed
-CBSOptimizer.optimize() implementation. M2 uses the separately tested Zhao
-(2024) equations in cbs_multiclass_math. It is not a new optimizer algorithm.
-
-Limits (fail closed): exactly M1 and M2 as both targets, unicast, one frame per
-interval, explicit fixed routes and BE blocking sizes, one link speed per shared
-port, no mixed source/transit traffic in a single M2 group. Further topology and
-independent schedulability verification are NOT established by this module.
-
-Not registered as an optimizer capability until separate integration tests pass.
+M1 uses the current CBSOptimizer dispatcher. M2 retains the earlier
+class-specific calculation using the shared Zhao equations. This comparison
+checks numerical parity and does not independently verify schedulability.
 """
 from __future__ import annotations
 
 from copy import copy
 import math
 
-from .cbs_multiclass_math import calculate_class_cbs
-from .cbs_priority_dependencies import higher_priority_for_port
+from optimization.cbs_multiclass_math import calculate_class_cbs
+from optimization.cbs_priority_dependencies import higher_priority_for_port
 
 
 def _m2_stream_context(optimizer, stream, usecase):
-    """Construct M2 grouping inputs, avoiding the M1-only CBS solver."""
+    """Construct grouping inputs for the legacy M2 calculation."""
     context = optimizer.build_stream_topology_context(
         stream, usecase.links, getattr(usecase, "fixed_routes", None)
     )
@@ -179,7 +172,7 @@ def _calculate_m2(optimizer, usecase, m1_result):
 
 
 def optimize_m1_m2_candidate(optimizer, usecase, *, blocking_background_streams=()):
-    """Direct-call experimental M1+M2 configuration, not Manager-advertised."""
+    """Run the historical two-class configuration for comparison tests."""
     target = list(getattr(usecase, "target_traffic_classes", []) or [])
     if sorted(target) != ["M1", "M2"]:
         raise ValueError("M1+M2 candidate requires exactly both target classes")

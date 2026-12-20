@@ -1,7 +1,6 @@
 """Convert CBS optimization results into standardized OaaS responses.
 
-Supports response versions v1.2 and v1.3. The CBS service currently uses
-v1.3, which returns only the required configuration changes.
+The v1.3 response contains only the required configuration changes.
 
 Maps already-prepared physical queue configurations to response fields.
 Does not initiate or modify CBS calculations.
@@ -9,7 +8,6 @@ Does not initiate or modify CBS calculations.
 
 from __future__ import annotations
 
-import os
 from copy import deepcopy
 
 from post_optimization.preparation.route_response import generated_route_change_sets
@@ -51,12 +49,6 @@ def _desired_cbs(queue: PreparedCBSQueue) -> dict[str, Any]:
         "hiCreditBytes": queue.hi_credit_bytes,
         "loCreditBytes": queue.lo_credit_magnitude_bytes,
     }
-
-
-# ---------------------------------------------------------------------------
-# Contract v1.3: new entry point. The v1.2 path above remains available until
-# the CBS service and Manager can be switched to v1.3 together.
-# ---------------------------------------------------------------------------
 
 
 def _partial_changes_from_result(

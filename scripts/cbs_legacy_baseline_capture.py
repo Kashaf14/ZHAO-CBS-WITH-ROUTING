@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from optimization.cbs import CBSOptimizer
 import optimization.cbs_nclass_candidate as generic_module
-import optimization.cbs_m3_candidate as old_m3_module
+import legacy.cbs_m3_candidate as old_m3_module
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 from test_cbs_nclass_parity import make_request
 from test_cbs_nclass_background import append_m3

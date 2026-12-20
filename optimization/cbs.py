@@ -14,8 +14,7 @@ class CBSDeadlineDependencyError(ValueError):
 class CBSOptimizer:
     name = NAME
 
-    # limitations: This is a targeted replacement for directed, bridge-based unicast paths such as TC1. 
-    # current CBS implementation processes only the first listener; general multicast, direct end-station paths, and more complex routing policies require separate handling.
+    # The CBS workflow validates one physical listener and a bridge-based route.
     def resolve_stream_path(self, stream, links, fixed_routes=None):
         talker = stream["tlkrPssblPlcmnt"][0]
         listener = stream["lstnsrPssblPlcmnt"][0][0]
@@ -34,10 +33,9 @@ class CBSOptimizer:
 
         configuration = fixed_routes[stream_id]
 
-        # Contract v1.2: one explicit OpenCNC path.
         hops = configuration.get("path")
 
-        # Contract v1.2: listener-specific paths.
+        # Direct callers may supply a listener-specific path.
         if hops is None:
             matches = [
                 item for item in configuration.get("listenerPaths", [])
@@ -153,7 +151,7 @@ class CBSOptimizer:
             "egressPorts": egress_ports
         }
 
-    # it groups streams which share the same egress port + SR class and aggregates their arrival rate, burst, deadlines, and upstream (predecessar) information
+    # Group streams by egress port and class, retaining predecessor information.
     def group_streams_by_port_class(self, stream_contexts):
 
         groups = {}
@@ -595,15 +593,7 @@ class CBSOptimizer:
 
         return port_class_groups
 
-    # it uses all network streams
-    # their actual paths
-    # same egress port
-    # lower-priority classes only
-    # largest individual frame
-    # compare with BE frame
-    # blockingFrameBits
-
-    # finds the largest possible lower-priority/BE frame that can cause non-preemptive blocking at each port.
+    # Include BE and lower-priority frames sharing the same egress port.
     def calculate_blocking_frames(
         self,
         stream_contexts,
@@ -675,9 +665,7 @@ class CBSOptimizer:
 
         return port_class_groups
 
-      # it  now accepts any number of predecessor groups, not one fixed previous_group
-   
-    # builds the aggregate arrival-curve information for a port using traffic coming from all predecessor groups.
+    # Build one arrival envelope from all predecessors of this port and class.
     def build_shared_m1_arrival_curve(
         self,
         current_group,
@@ -786,136 +774,84 @@ class CBSOptimizer:
         return {
             "predecessorCurves": predecessor_curves
         }
-   
-    # finds candidate breakpoints (x, y) on the arrival curve
+
     def find_xy_point(self, curve, idle_slope):
+        """Find arrival-curve breakpoints for one or more predecessors."""
+        predecessor_curves = curve["predecessorCurves"]
 
-        # New multi-predecessor curve
-        if "predecessorCurves" in curve:
+        candidate_x_values = set()
 
-            predecessor_curves = curve["predecessorCurves"]
+        for predecessor_curve in predecessor_curves:
 
-            candidate_x_values = set()
+            lines = [
+                (
+                    predecessor_curve["flowSlopeBps"],
+                    predecessor_curve["flowInterceptBits"]
+                ),
+                (
+                    predecessor_curve["linkSlopeBps"],
+                    predecessor_curve["linkInterceptBits"]
+                ),
+                (
+                    predecessor_curve["cbsSlopeBps"],
+                    predecessor_curve["cbsInterceptBits"]
+                )
+            ]
 
-            for predecessor_curve in predecessor_curves:
+            for i in range(len(lines)):
+                for j in range(i + 1, len(lines)):
 
-                lines = [
-                    (
-                        predecessor_curve["flowSlopeBps"],
-                        predecessor_curve["flowInterceptBits"]
-                    ),
-                    (
-                        predecessor_curve["linkSlopeBps"],
-                        predecessor_curve["linkInterceptBits"]
-                    ),
-                    (
-                        predecessor_curve["cbsSlopeBps"],
-                        predecessor_curve["cbsInterceptBits"]
+                    m1, b1 = lines[i]
+                    m2, b2 = lines[j]
+
+                    if m1 == m2:
+                        continue
+
+                    x_seconds = (
+                        (b2 - b1) / (m1 - m2)
                     )
-                ]
 
-                for i in range(len(lines)):
-                    for j in range(i + 1, len(lines)):
-
-                        m1, b1 = lines[i]
-                        m2, b2 = lines[j]
-
-                        if m1 == m2:
-                            continue
-
-                        x_seconds = (
-                            (b2 - b1) / (m1 - m2)
+                    if x_seconds >= 0:
+                        candidate_x_values.add(
+                            x_seconds
                         )
-
-                        if x_seconds >= 0:
-                            candidate_x_values.add(
-                                x_seconds
-                            )
-
-            candidates = []
-
-            for x_seconds in sorted(candidate_x_values):
-
-                total_y_bits = 0
-
-                for predecessor_curve in predecessor_curves:
-
-                    values = [
-                        (
-                            predecessor_curve["flowSlopeBps"]
-                            * x_seconds
-                            + predecessor_curve["flowInterceptBits"]
-                        ),
-                        (
-                            predecessor_curve["linkSlopeBps"]
-                            * x_seconds
-                            + predecessor_curve["linkInterceptBits"]
-                        ),
-                        (
-                            predecessor_curve["cbsSlopeBps"]
-                            * x_seconds
-                            + predecessor_curve["cbsInterceptBits"]
-                        )
-                    ]
-
-                    total_y_bits += min(values)
-
-                candidates.append({
-                    "xNs": x_seconds * 1_000_000_000,
-                    "yBits": total_y_bits
-                })
-
-            return candidates
-
-        # Original single three-line curve
-        lines = [
-            (
-                curve["flowSlopeBps"],
-                curve["flowInterceptBits"]
-            ),
-            (
-                curve["linkSlopeBps"],
-                curve["linkInterceptBits"]
-            ),
-            (
-                curve["cbsSlopeBps"],
-                curve["cbsInterceptBits"]
-            )
-        ]
 
         candidates = []
 
-        for i in range(len(lines)):
-            for j in range(i + 1, len(lines)):
+        for x_seconds in sorted(candidate_x_values):
 
-                m1, b1 = lines[i]
-                m2, b2 = lines[j]
+            total_y_bits = 0
 
-                if m1 == m2:
-                    continue
+            for predecessor_curve in predecessor_curves:
 
-                x_seconds = (
-                    (b2 - b1) / (m1 - m2)
-                )
-
-                if x_seconds >= 0:
-
-                    y_bits = (
-                        m1 * x_seconds + b1
+                values = [
+                    (
+                        predecessor_curve["flowSlopeBps"]
+                        * x_seconds
+                        + predecessor_curve["flowInterceptBits"]
+                    ),
+                    (
+                        predecessor_curve["linkSlopeBps"]
+                        * x_seconds
+                        + predecessor_curve["linkInterceptBits"]
+                    ),
+                    (
+                        predecessor_curve["cbsSlopeBps"]
+                        * x_seconds
+                        + predecessor_curve["cbsInterceptBits"]
                     )
+                ]
 
-                    candidates.append({
-                        "xNs": (
-                            x_seconds
-                            * 1_000_000_000
-                        ),
-                        "yBits": y_bits
-                    })
+                total_y_bits += min(values)
+
+            candidates.append({
+                "xNs": x_seconds * 1_000_000_000,
+                "yBits": total_y_bits
+            })
 
         return candidates
-     
-    # Theorem 1
-    # 2 main conditions: C1 & C2 
+
+    # Preliminary per-stream deadlines, before class-level decomposition.
     def calculate_local_deadlines(self, burst_bits, rho_bps, deadline_ns, port_count):
 
         # Convert rate from bits/sec to bits/ns

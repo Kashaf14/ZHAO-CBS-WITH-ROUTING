@@ -1,7 +1,7 @@
 """Regression checks for CBS response adapter device capability lookup.
 
 Based on shared request schema v1.4: capabilities.devices[].nodeId.
-Expected to expose the current 'node' vs 'nodeId' lookup defect until fixed.
+Guard against looking up 'node' instead of 'nodeId'.
 Run from repository root:
   python -m unittest discover -s tests -p 'test_cbs_device_capabilities.py' -v
 """

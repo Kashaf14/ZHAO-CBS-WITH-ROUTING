@@ -156,7 +156,7 @@ def _link_to_legacy(link: dict[str, Any]) -> dict[str, Any]:
         "destNode": link["destination_node"],
         "destPort": link["destination_port"],
         "propDelay": link["propagation_delay_ns"],
-        # Contract v1.2 follows OpenCNC bandwidth_mbps; current Hamza CBS uses Bps.
+        # Convert the OpenCNC link rate from Mb/s to bits per second.
         "linkBw": link["bandwidth_mbps"] * 1_000_000,
     }
 
@@ -324,9 +324,6 @@ def _build_contract_usecase(payload: dict[str, Any]) -> Usecase:
             if sm.get("change") != "remove"
             and (sm.get("definition") or {}).get("trafficClassId") is not None
         })
-
-    usecase.target_traffic_classes = target_classes
-
 
     usecase.target_traffic_classes = target_classes
     usecase.schema_version = payload["schemaVersion"]

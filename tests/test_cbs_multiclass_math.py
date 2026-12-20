@@ -1,5 +1,4 @@
 """Unit tests for isolated Zhao CBS per-class math (not an M2 end-to-end regression)."""
-import math
 import sys
 import unittest
 from pathlib import Path
