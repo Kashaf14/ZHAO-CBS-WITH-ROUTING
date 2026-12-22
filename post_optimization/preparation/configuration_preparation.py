@@ -10,15 +10,12 @@ from fractions import Fraction
 from dataclasses import dataclass
 from typing import Any
 
-
+# The request validator also imports the exception and device helpers here.
 from post_optimization.validation.response_validator import (
     CBSResponseConversionError,
     _get_device_cbs_capabilities, _mapped_egress_queue, _port_index,
     validate_idle_slope_inputs, validate_rounded_idle_slope,
     validate_register_inputs, validate_zhao_priority, validate_priority_order,
-    all_deadlines_reported_satisfied, index_response_baseline,
-    validate_cbs_group, validate_port_speed, validate_existing_queue_config,
-    validate_link_capacity, validate_nonempty_groups,
 )
 
 
@@ -78,10 +75,9 @@ class PortConfiguration:
         prior.append((rank, slope, int(group["maxFrameBits"]), speed_bps))
         return registers
 
-
 @dataclass(frozen=True)
 class PreparedCBSQueue:
-    """Finished device-compatible values, independent of response serialization."""
+    """Prepared CBS values and existing queue settings."""
 
     node_id: str
     port_id: str
@@ -92,6 +88,9 @@ class PreparedCBSQueue:
     hi_credit_bytes: int
     lo_credit_magnitude_bytes: int
 
+    # below 2 fields store the existing scheduling mechanism and CBS configuration.
+    existing_scheduling: str | None = None
+    previous_cbs: dict[str, Any] | None = None
 
 def prepare_cbs_configuration(
     request: dict[str, Any], legacy: dict[str, Any],

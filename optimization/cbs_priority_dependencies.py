@@ -1,7 +1,6 @@
-"""Experimental class-priority dependencies for future Zhao N-class CBS.
+"""Per-port priority dependencies for the Zhao N-class CBS solver.
 
-This module builds the higher-priority inputs to Theorem 2 from actual
-per-port traffic class groups. No changes to the original M1/M2 pipeline.
+Build the higher-priority inputs to Theorem 2 from active port/class groups.
 
 It intentionally recognizes only ordered CBS SR classes M1..M7, matching the
 paper's 1 <= N_SR <= 7 indexed classes. Missing or uncomputed higher-priority

@@ -1,8 +1,7 @@
 """Offline CBS M1+M2 response-boundary test: synthetic PCP mapping, NO hardware claim.
 
 Preconditions:
-  - Step 4 M1+M2 candidate dispatch already applied locally.
-  - Shared contracts v1.0.0 installed for offline schema tests.
+  - Shared contracts from requirements-test.txt for offline schema tests.
   - The frozen local TC1 Step 17 fixture in tests/fixtures/.
   - Hamza's existing Usecase package importable as in previous tests.
 
@@ -14,7 +13,6 @@ from __future__ import annotations
 
 from copy import deepcopy
 import json
-import os
 from pathlib import Path
 import sys
 import unittest

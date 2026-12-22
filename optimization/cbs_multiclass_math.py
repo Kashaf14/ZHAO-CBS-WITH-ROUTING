@@ -1,6 +1,6 @@
 """Standalone CBS per-class calculation from Zhao et al. (2024), Eqs. (4), (5), (23), (24).
 
-Scope: pure mathematical helper, NOT connected to the CBS optimizer pipeline.
+The N-class solver calls this helper for each arrival-curve candidate.
 
 Inputs are SI units: link_speed_bps and idleSlope in bit/s, frame lengths and
 credits in *bits*, x/local_deadline in nanoseconds, y in bits. Higher-priority

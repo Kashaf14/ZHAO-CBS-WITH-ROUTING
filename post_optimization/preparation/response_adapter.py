@@ -1,7 +1,6 @@
 """Convert CBS optimization results into standardized OaaS responses.
 
-Supports response versions v1.2 and v1.3. The CBS service currently uses
-v1.3, which returns only the required configuration changes.
+The v1.3 response contains only the required configuration changes.
 
 Maps already-prepared physical queue configurations to response fields.
 Does not initiate or modify CBS calculations.
@@ -9,21 +8,24 @@ Does not initiate or modify CBS calculations.
 
 from __future__ import annotations
 
-import os
 from copy import deepcopy
 
 from post_optimization.preparation.route_response import generated_route_change_sets
 from typing import Any
 from optimizer_metadata import OPTIMIZER_ID, NAME, VERSION
 
-from post_optimization.preparation.configuration_preparation import (
-    CBSResponseConversionError, PreparedCBSQueue,
+from post_optimization.preparation.configuration_preparation import PreparedCBSQueue
+from post_optimization.validation import (
+    CBSResponseConversionError as CBSResponseConversionError,
 )
 
 from post_optimization.validation.response_validator import (
-    validate_unique_config_match, validate_prepared_groups,
-    validate_result_identity, all_deadlines_reported_satisfied,
+    validate_unique_config_match,
+    validate_prepared_groups,
+    validate_result_identity,
+    all_deadlines_reported_satisfied,
     validate_existing_queue_config,
+    index_response_baseline,
 )
 
 def _config_port(config: dict[str, Any], node_id: str, port_id: str) -> dict[str, Any]:
@@ -53,39 +55,63 @@ def _desired_cbs(queue: PreparedCBSQueue) -> dict[str, Any]:
     }
 
 
-# ---------------------------------------------------------------------------
-# Contract v1.3: new entry point. The v1.2 path above remains available until
-# the CBS service and Manager can be switched to v1.3 together.
-# ---------------------------------------------------------------------------
-
-
 def _partial_changes_from_result(
-    request: dict[str, Any], legacy: dict[str, Any], prepared: list[PreparedCBSQueue],
+    request: dict[str, Any],
+    legacy: dict[str, Any],
+    prepared: list[PreparedCBSQueue],
 ) -> dict[str, Any]:
-    """Map finished configurations to identifier-addressed changes only."""
-    validate_prepared_groups(legacy, prepared)
-    baseline_ports = {
-        (node["nodeId"], port["portId"]): port
-        for node in (request["forwardingPlane"].get("configuration") or {}).get("nodeConfigs", [])
-        for port in node.get("portConfigs", [])
-    }
-    delta_config = {"nodeConfigs": []}
-    for queue in prepared:
-        node_id, port_id, queue_id = queue.node_id, queue.port_id, queue.queue_id
-        label = f"{node_id}/{port_id}/{queue.traffic_class}"
-        port_cfg = baseline_ports[(node_id, port_id)]
-        desired_cbs = _desired_cbs(queue)
-        existing_queue, baseline_cbs = validate_existing_queue_config(port_cfg, queue_id, label)
-        previous_cbs = baseline_cbs[0] if baseline_cbs else {}
-        changed_fields = {k: v for k, v in desired_cbs.items() if previous_cbs.get(k) != v}
+    """Return only configuration fields that differ from the baseline."""
 
-        queue_change: dict[str, Any] = {"queueId": queue_id}
+    validate_prepared_groups(legacy, prepared)
+
+    delta_config = {"nodeConfigs": []}
+    baseline_ports = None
+
+    for queue in prepared:
+        node_id = queue.node_id
+        port_id = queue.port_id
+        queue_id = queue.queue_id
+
+        previous_cbs = queue.previous_cbs
+        existing_scheduling = queue.existing_scheduling
+
+        # Support direct callers without prepared baseline information.
+        if previous_cbs is None:
+            if baseline_ports is None:
+                baseline_ports, _ = index_response_baseline(
+                    request["forwardingPlane"]
+                )
+
+            label = f"{node_id}/{port_id}/{queue.traffic_class}"
+            port_cfg = baseline_ports[(node_id, port_id)]
+
+            existing_queue, baseline_cbs = validate_existing_queue_config(
+                port_cfg, queue_id, label
+            )
+
+            previous_cbs = baseline_cbs[0] if baseline_cbs else {}
+            existing_scheduling = existing_queue.get("scheduling")
+
+        desired_cbs = _desired_cbs(queue)
+
+        changed_fields = {
+            key: value
+            for key, value in desired_cbs.items()
+            if previous_cbs.get(key) != value
+        }
+
+        queue_change = {"queueId": queue_id}
+
         if changed_fields:
-            queue_change["cbs"] = [{"egressQueueId": queue_id, **changed_fields}]
-        if existing_queue.get("scheduling") != "CREDIT_BASED_SHAPER":
+            queue_change["cbs"] = [
+                {"egressQueueId": queue_id, **changed_fields}
+            ]
+
+        if existing_scheduling != "CREDIT_BASED_SHAPER":
             queue_change["scheduling"] = "CREDIT_BASED_SHAPER"
+
         if len(queue_change) == 1:
-            continue  # Fully identical, hence a successful no-change candidate.
+            continue
 
         port_change = _config_port(delta_config, node_id, port_id)
         port_change.setdefault("queueConfigs", []).append(queue_change)

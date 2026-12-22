@@ -37,8 +37,6 @@ def _validate_domain(usecase):
         priority_index(cls)  # Reject unknown labels; avoid guessed priority mapping.
     if not 1 <= len(requested) <= 7:
         raise ValueError("Zhao experimental solver supports 1..7 active SR classes")
-    # if getattr(usecase, "optimization_task", None) != "configuration":
-    #     raise ValueError("N-class experimental solver supports configuration only")
     routes = getattr(usecase, "fixed_routes", None)
     if not isinstance(routes, dict) or not routes:
         raise ValueError("Explicit fixed unicast routes required")
@@ -117,17 +115,22 @@ def _cbs_egress_context(optimizer, stream, usecase):
     return context
 
 
+# dictionary containing information about a stream
 def _stream_context(optimizer, stream, usecase):
-    """Prepare the same Zhao Theorem-1 inputs for every SR class."""
+    """Prepare stream inputs for class-level deadline decomposition."""
+
     context = _cbs_egress_context(optimizer, stream, usecase)
-    burst = stream["maxFrameSize"] * 8  # Single frame per interval only.
+
+    burst = stream["maxFrameSize"] * 8
     rho = burst * _NS_PER_S / stream["interval"]
+
     ports = context["egressPorts"]
+
     if not ports:
-        raise ValueError(f"No egress ports for stream {stream['name']}")
-    local = optimizer.calculate_local_deadlines(
-        burst, rho, stream["maxLatency"], len(ports)
-    )
+        raise ValueError(
+            f"No egress ports for stream {stream['name']}"
+        )
+
     return {
         **context,
         "deadline": stream["maxLatency"],
@@ -137,8 +140,6 @@ def _stream_context(optimizer, stream, usecase):
         "burstBits": burst,
         "rhoBps": rho,
         "beMaxFrameBits": stream["beMaxFrameSize"] * 8,
-        "localDeadlinesNs": local,
-        "portBurstsBits": optimizer.calculate_port_bursts(burst, rho, local),
     }
 
 
@@ -164,10 +165,10 @@ def _breakpoints(optimizer, curve):
 
 
 def _solve_class(optimizer, cls, usecase, all_contexts, previously_solved):
-    """Solve one SR class. Called in strictly increasing priority order."""
+    """Solve one SR class after all higher-priority targets have been solved."""
     contexts = [
-        _stream_context(optimizer, s, usecase)
-        for s in usecase.streams if s["srClass"] == cls
+        context for context in all_contexts
+        if context["srClass"] == cls
     ]
     groups = optimizer.group_streams_by_port_class(contexts)
     if not groups:
@@ -224,7 +225,7 @@ def _solve_class(optimizer, cls, usecase, all_contexts, previously_solved):
 
             hp = higher_priority_for_port(group, all_class_groups)
             if predecessors:
-                curve = optimizer.build_shared_m1_arrival_curve(
+                curve = optimizer.build_shared_arrival_curve(
                     group, [index[p] for p in sorted(predecessors)]
                 )
                 points = _breakpoints(optimizer, curve)
@@ -328,7 +329,7 @@ def _solve_class(optimizer, cls, usecase, all_contexts, previously_solved):
 
 
 def optimize_nclass_candidate(optimizer, usecase):
-    """Direct-call, variable-N CBS calculation; never advertises support to Manager."""
+    """Solve the requested CBS classes in order from highest to lowest priority."""
     ordered_classes = _validate_domain(usecase)
     all_contexts = [
         _stream_context(optimizer, s, usecase) for s in usecase.streams

@@ -1,8 +1,6 @@
-"""Adapt CBS optimization requests to Hamza's external Usecase format.
+"""Adapt OptimizerRequest v1.4 to Hamza's external Usecase format.
 
-Supports standardized OptimizerRequest v1.4 and a legacy internal input path
-retained for historical tests. The standalone CBS service uses this adapter
-before invoking the solver; it does not select or manage optimizers.
+The standalone CBS service uses this adapter before invoking the solver.
 """
 from __future__ import annotations
 
@@ -156,7 +154,7 @@ def _link_to_legacy(link: dict[str, Any]) -> dict[str, Any]:
         "destNode": link["destination_node"],
         "destPort": link["destination_port"],
         "propDelay": link["propagation_delay_ns"],
-        # Contract v1.2 follows OpenCNC bandwidth_mbps; current Hamza CBS uses Bps.
+        # Convert the OpenCNC link rate from Mb/s to bits per second.
         "linkBw": link["bandwidth_mbps"] * 1_000_000,
     }
 
@@ -326,9 +324,6 @@ def _build_contract_usecase(payload: dict[str, Any]) -> Usecase:
         })
 
     usecase.target_traffic_classes = target_classes
-
-
-    usecase.target_traffic_classes = target_classes
     usecase.schema_version = payload["schemaVersion"]
     usecase.optimization_task = payload["operation"]
     usecase.optimization_task_details = deepcopy(task)
@@ -363,36 +358,16 @@ def _build_contract_usecase(payload: dict[str, Any]) -> Usecase:
     ]
     return usecase
 
-
-def _build_legacy_usecase(payload: dict[str, Any]) -> Usecase:
-    """Temporary fallback for old local optimizer fixtures during migration."""
-    graph = nx.DiGraph()
-    graph.add_nodes_from((node["name"], node) for node in payload.get("nodes", []))
-    graph.add_edges_from(
-        (link["sourceNode"], link["destNode"], dict(link))
-        for link in payload.get("links", [])
-    )
-    usecase = Usecase(
-        configFile=None,
-        index=payload.get("index", 0),
-        topology=graph,
-        streams=payload.get("streams", []),
-    )
-    usecase.config = Usecase.guess_config(payload)
-    traffic_classes = payload.get("targetTrafficClasses") or sorted({
-        stream.get("srClass") for stream in usecase.streams if stream.get("srClass") is not None
-    })
-    usecase.target_traffic_classes = traffic_classes
-    usecase.existing_tas_configuration = deepcopy(payload.get("existingTasConfiguration"))
-    usecase.new_streams = deepcopy(payload.get("newStreams", []))
-    return usecase
-
-
 def build_usecase_from_payload(payload: dict[str, Any]) -> Usecase:
+    """Converts an OptimizerRequest v1.4 into the CBS Usecase."""
+
     if not isinstance(payload, dict):
         raise TypeError("Optimizer payload must be a JSON object.")
 
-    if payload.get("schemaVersion") == "1.4" and "forwardingPlane" in payload:
-        return _build_contract_usecase(payload)
+    if payload.get("schemaVersion") != "1.4":
+        raise ValueError("CBS optimizer requires OptimizerRequest v1.4.")
 
-    return _build_legacy_usecase(payload)
+    if "forwardingPlane" not in payload:
+        raise ValueError("Missing forwardingPlane in OptimizerRequest.")
+
+    return _build_contract_usecase(payload)

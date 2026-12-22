@@ -14,8 +14,7 @@ class CBSDeadlineDependencyError(ValueError):
 class CBSOptimizer:
     name = NAME
 
-    # limitations: This is a targeted replacement for directed, bridge-based unicast paths such as TC1. 
-    # current CBS implementation processes only the first listener; general multicast, direct end-station paths, and more complex routing policies require separate handling.
+    # The CBS workflow validates one physical listener and a bridge-based route.
     def resolve_stream_path(self, stream, links, fixed_routes=None):
         talker = stream["tlkrPssblPlcmnt"][0]
         listener = stream["lstnsrPssblPlcmnt"][0][0]
@@ -34,10 +33,9 @@ class CBSOptimizer:
 
         configuration = fixed_routes[stream_id]
 
-        # Contract v1.2: one explicit OpenCNC path.
         hops = configuration.get("path")
 
-        # Contract v1.2: listener-specific paths.
+        # Direct callers may supply a listener-specific path.
         if hops is None:
             matches = [
                 item for item in configuration.get("listenerPaths", [])
@@ -130,9 +128,6 @@ class CBSOptimizer:
         links,
         fixed_routes=None
     ):
-        talker = stream["tlkrPssblPlcmnt"][0]
-        listener = stream["lstnsrPssblPlcmnt"][0][0]
-
         path, path_links = self.resolve_stream_path(
             stream,
             links,
@@ -153,7 +148,7 @@ class CBSOptimizer:
             "egressPorts": egress_ports
         }
 
-    # it groups streams which share the same egress port + SR class and aggregates their arrival rate, burst, deadlines, and upstream (predecessar) information
+    # Group streams by egress port and class, retaining predecessor information.
     def group_streams_by_port_class(self, stream_contexts):
 
         groups = {}
@@ -178,9 +173,7 @@ class CBSOptimizer:
                         "aggregateBurstBits": 0,
                         "maxFrameBits": 0,
                         "linkSpeedBps": port["linkSpeedBps"],
-                        "streamDeadlines": [],
                         "beMaxFrameBits": 0,
-                        "streamBursts": [],
                         "streamPositions": [],
                     }
 
@@ -201,20 +194,11 @@ class CBSOptimizer:
                     context["burstBits"]
                 )
 
-                groups[key]["streamDeadlines"].append({
-                    "stream": context["stream"],
-                    "deadlineNs": context["localDeadlinesNs"][port["h"]]
-                })
 
                 groups[key]["beMaxFrameBits"] = max(
                     groups[key]["beMaxFrameBits"],
                     context["beMaxFrameBits"]
                 )
-
-                groups[key]["streamBursts"].append({
-                    "stream": context["stream"],
-                    "burstBits": context["portBurstsBits"][port["h"]]
-                })
 
                 h = port["h"]
 
@@ -234,19 +218,6 @@ class CBSOptimizer:
                     "h": h,
                     "predecessor": predecessor
                 })
-
-        for group in groups.values():
-
-            group["requiredDeadlineNs"] = min(
-                item["deadlineNs"]
-                for item in group["streamDeadlines"]
-            )
-
-            group["aggregatePortBurstBits"] = sum(
-                item["burstBits"]
-                for item in group["streamBursts"]
-            )
-
         return list(groups.values())
 
     # implements the current Th-1 / C1 + C2 logic at class/network level and calculates local deadlines for each relevant egress port
@@ -516,94 +487,82 @@ class CBSOptimizer:
         return final_deadlines
 
     # recalculates the burst seen at downstream ports using the delays assigned by Th-1.
+   
     def update_group_bursts_from_theorem1(
         self,
         stream_contexts,
         port_class_groups
     ):
+        """Use final class deadlines for burst propagation and diagnostics."""
 
-        context_map = {
-            context["stream"]: context
-            for context in stream_contexts
-        }
+        groups = {}
 
-        group_map = {
-            (
+        for group in port_class_groups:
+            key = (
                 group["node"],
                 group["port"],
                 group["srClass"]
-            ): group
-            for group in port_class_groups
-        }
+            )
 
-        for group in port_class_groups:
+            groups[key] = group
 
-            updated_stream_bursts = []
+            group["streamDeadlines"] = []
+            group["streamBursts"] = []
 
-            for position in group["streamPositions"]:
+        for context in stream_contexts:
 
-                stream_name = position["stream"]
-                context = context_map[stream_name]
-                h = position["h"]
+            context["localDeadlinesNs"] = []
+            context["portBurstsBits"] = []
 
-                rho_per_ns = (
-                    context["rhoBps"]
-                    / 1_000_000_000
+            previous_delay_ns = 0
+            rho_per_ns = context["rhoBps"] / 1_000_000_000
+
+            for port in context["egressPorts"]:
+
+                key = (
+                    port["node"],
+                    port["port"],
+                    context["srClass"]
                 )
 
-                previous_delay_ns = 0
+                group = groups[key]
 
-                # Sum Theorem-1 deadlines before this port
-                for previous_port in context["egressPorts"][:h]:
+                deadline_ns = group["theorem1DeadlineNs"]
 
-                    previous_key = (
-                        previous_port["node"],
-                        previous_port["port"],
-                        context["srClass"]
-                    )
-
-                    previous_group = group_map[
-                        previous_key
-                    ]
-
-                    previous_delay_ns += (
-                        previous_group[
-                            "theorem1DeadlineNs"
-                        ]
-                    )
-
-                propagated_burst_bits = (
+                burst_bits = (
                     context["burstBits"]
                     + rho_per_ns * previous_delay_ns
                 )
 
-                updated_stream_bursts.append({
-                    "stream": stream_name,
-                    "rhoBps": context["rhoBps"],
-                    "burstBits": propagated_burst_bits,
-                    "maxFrameBits": context["frameSize"] * 8
+                # Store the actual per-stream diagnostic values.
+                context["localDeadlinesNs"].append(deadline_ns)
+                context["portBurstsBits"].append(burst_bits)
+
+                group["streamDeadlines"].append({
+                    "stream": context["stream"],
+                    "deadlineNs": deadline_ns,
                 })
 
-            group["streamBursts"] = (
-                updated_stream_bursts
-            )
+                group["streamBursts"].append({
+                    "stream": context["stream"],
+                    "rhoBps": context["rhoBps"],
+                    "burstBits": burst_bits,
+                    "maxFrameBits": context["frameSize"] * 8,
+                })
+
+                # Only preceding ports contribute to the next burst.
+                previous_delay_ns += deadline_ns
+
+        for group in port_class_groups:
 
             group["aggregatePortBurstBits"] = sum(
                 item["burstBits"]
-                for item in updated_stream_bursts
+                for item in group["streamBursts"]
             )
 
         return port_class_groups
 
-    # it uses all network streams
-    # their actual paths
-    # same egress port
-    # lower-priority classes only
-    # largest individual frame
-    # compare with BE frame
-    # blockingFrameBits
-
-    # finds the largest possible lower-priority/BE frame that can cause non-preemptive blocking at each port.
+    # Include BE and lower-priority frames sharing the same egress port.
     def calculate_blocking_frames(
         self,
         stream_contexts,
@@ -675,10 +634,8 @@ class CBSOptimizer:
 
         return port_class_groups
 
-      # it  now accepts any number of predecessor groups, not one fixed previous_group
-   
-    # builds the aggregate arrival-curve information for a port using traffic coming from all predecessor groups.
-    def build_shared_m1_arrival_curve(
+    # Build one arrival envelope from all predecessors of this port and class.
+    def build_shared_arrival_curve(
         self,
         current_group,
         predecessor_groups
@@ -786,193 +743,82 @@ class CBSOptimizer:
         return {
             "predecessorCurves": predecessor_curves
         }
-   
-    # finds candidate breakpoints (x, y) on the arrival curve
+
     def find_xy_point(self, curve, idle_slope):
+        """Find arrival-curve breakpoints for one or more predecessors."""
+        predecessor_curves = curve["predecessorCurves"]
 
-        # New multi-predecessor curve
-        if "predecessorCurves" in curve:
+        candidate_x_values = set()
 
-            predecessor_curves = curve["predecessorCurves"]
+        for predecessor_curve in predecessor_curves:
 
-            candidate_x_values = set()
+            lines = [
+                (
+                    predecessor_curve["flowSlopeBps"],
+                    predecessor_curve["flowInterceptBits"]
+                ),
+                (
+                    predecessor_curve["linkSlopeBps"],
+                    predecessor_curve["linkInterceptBits"]
+                ),
+                (
+                    predecessor_curve["cbsSlopeBps"],
+                    predecessor_curve["cbsInterceptBits"]
+                )
+            ]
 
-            for predecessor_curve in predecessor_curves:
+            for i in range(len(lines)):
+                for j in range(i + 1, len(lines)):
 
-                lines = [
-                    (
-                        predecessor_curve["flowSlopeBps"],
-                        predecessor_curve["flowInterceptBits"]
-                    ),
-                    (
-                        predecessor_curve["linkSlopeBps"],
-                        predecessor_curve["linkInterceptBits"]
-                    ),
-                    (
-                        predecessor_curve["cbsSlopeBps"],
-                        predecessor_curve["cbsInterceptBits"]
+                    m1, b1 = lines[i]
+                    m2, b2 = lines[j]
+
+                    if m1 == m2:
+                        continue
+
+                    x_seconds = (
+                        (b2 - b1) / (m1 - m2)
                     )
-                ]
 
-                for i in range(len(lines)):
-                    for j in range(i + 1, len(lines)):
-
-                        m1, b1 = lines[i]
-                        m2, b2 = lines[j]
-
-                        if m1 == m2:
-                            continue
-
-                        x_seconds = (
-                            (b2 - b1) / (m1 - m2)
+                    if x_seconds >= 0:
+                        candidate_x_values.add(
+                            x_seconds
                         )
-
-                        if x_seconds >= 0:
-                            candidate_x_values.add(
-                                x_seconds
-                            )
-
-            candidates = []
-
-            for x_seconds in sorted(candidate_x_values):
-
-                total_y_bits = 0
-
-                for predecessor_curve in predecessor_curves:
-
-                    values = [
-                        (
-                            predecessor_curve["flowSlopeBps"]
-                            * x_seconds
-                            + predecessor_curve["flowInterceptBits"]
-                        ),
-                        (
-                            predecessor_curve["linkSlopeBps"]
-                            * x_seconds
-                            + predecessor_curve["linkInterceptBits"]
-                        ),
-                        (
-                            predecessor_curve["cbsSlopeBps"]
-                            * x_seconds
-                            + predecessor_curve["cbsInterceptBits"]
-                        )
-                    ]
-
-                    total_y_bits += min(values)
-
-                candidates.append({
-                    "xNs": x_seconds * 1_000_000_000,
-                    "yBits": total_y_bits
-                })
-
-            return candidates
-
-        # Original single three-line curve
-        lines = [
-            (
-                curve["flowSlopeBps"],
-                curve["flowInterceptBits"]
-            ),
-            (
-                curve["linkSlopeBps"],
-                curve["linkInterceptBits"]
-            ),
-            (
-                curve["cbsSlopeBps"],
-                curve["cbsInterceptBits"]
-            )
-        ]
 
         candidates = []
 
-        for i in range(len(lines)):
-            for j in range(i + 1, len(lines)):
+        for x_seconds in sorted(candidate_x_values):
 
-                m1, b1 = lines[i]
-                m2, b2 = lines[j]
+            total_y_bits = 0
 
-                if m1 == m2:
-                    continue
+            for predecessor_curve in predecessor_curves:
 
-                x_seconds = (
-                    (b2 - b1) / (m1 - m2)
-                )
-
-                if x_seconds >= 0:
-
-                    y_bits = (
-                        m1 * x_seconds + b1
+                values = [
+                    (
+                        predecessor_curve["flowSlopeBps"]
+                        * x_seconds
+                        + predecessor_curve["flowInterceptBits"]
+                    ),
+                    (
+                        predecessor_curve["linkSlopeBps"]
+                        * x_seconds
+                        + predecessor_curve["linkInterceptBits"]
+                    ),
+                    (
+                        predecessor_curve["cbsSlopeBps"]
+                        * x_seconds
+                        + predecessor_curve["cbsInterceptBits"]
                     )
+                ]
 
-                    candidates.append({
-                        "xNs": (
-                            x_seconds
-                            * 1_000_000_000
-                        ),
-                        "yBits": y_bits
-                    })
+                total_y_bits += min(values)
+
+            candidates.append({
+                "xNs": x_seconds * 1_000_000_000,
+                "yBits": total_y_bits
+            })
 
         return candidates
-     
-    # Theorem 1
-    # 2 main conditions: C1 & C2 
-    def calculate_local_deadlines(self, burst_bits, rho_bps, deadline_ns, port_count):
-
-        # Convert rate from bits/sec to bits/ns
-        rho_per_ns = rho_bps / 1_000_000_000
-
-        def build_deadlines(d0):
-            deadlines = [d0]
-
-            for _ in range(1, port_count):
-                previous_delay = sum(deadlines)
-
-                dh = d0 * (
-                    burst_bits + rho_per_ns * previous_delay
-                ) / burst_bits
-
-                deadlines.append(dh)
-
-            return deadlines
-
-        # Find maximum d0 satisfying end-to-end deadline
-        low = 0
-        high = deadline_ns
-
-        for _ in range(100):
-            mid = (low + high) / 2
-
-            deadlines = build_deadlines(mid)
-
-            if sum(deadlines) <= deadline_ns:
-                low = mid
-            else:
-                high = mid
-
-        return build_deadlines(low)
-    
-    def calculate_port_bursts(
-        self,
-        burst_bits,
-        rho_bps, # arrival rate
-        local_deadlines
-    ):
-        port_bursts = []
-        previous_delay_ns = 0
-
-        for deadline_ns in local_deadlines:
-
-            burst_at_port = (
-                burst_bits
-                + rho_bps * (previous_delay_ns / 1_000_000_000)
-            )
-
-            port_bursts.append(burst_at_port)
-
-            previous_delay_ns += deadline_ns
-
-        return port_bursts
-
 
     def calculate_shared_stream_delays(
         self,
@@ -1027,7 +873,6 @@ class CBSOptimizer:
 
         return results
     
- 
     def optimize(self, usecase):
         """Compute CBS using the priority-ordered N-class solver.
 

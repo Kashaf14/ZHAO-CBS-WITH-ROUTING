@@ -186,7 +186,6 @@ class TestCBSServiceRouteWiring(unittest.TestCase):
         self.assertIn("algorithmExecutionTimeMs", result["kpis"])
 
     def test_missing_optimize_route_is_returned_for_cnc_application_later(self):
-        from fastapi import HTTPException
         calls=[]
         svc=load_service(calls)
         request=payload()

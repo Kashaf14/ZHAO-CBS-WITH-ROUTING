@@ -1,14 +1,12 @@
-"""Step 9: BOUNDED synthetic M3 candidate, not Zhao TC1 M3 or CNC validation.
+"""Exercise the legacy M3 implementation on synthetic traffic.
 
-Requires Step 8 pipeline and previous helpers. Runs M3 DIRECTLY; never exposes
-M3 through Manager capabilities or edits the TC1 contract fixture on disk.
+Zhao TC1 contains only M1 and M2. These tests leave the fixture unchanged.
 """
 from __future__ import annotations
 
 from copy import deepcopy
 import json
 import math
-import os
 from pathlib import Path
 import sys
 import unittest
@@ -16,10 +14,11 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
 
 from optimization.cbs import CBSOptimizer
 from oaas import get_capabilities
-from optimization import cbs_m3_candidate
+from legacy import cbs_m3_candidate
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 
 TC1 = ROOT / "tests" / "fixtures" / "cbs-paper-tc1-step17-original.json"
