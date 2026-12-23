@@ -1,2 +1,2 @@
 # Offline shared request/response validation only; not a runtime service dependency.
-OaaS-contracts-and-validation @ git+https://github.com/Kashaf14/OaaS-contracts-and-validation.git@v1.1.1
+OaaS-contracts-and-validation @ git+https://github.com/Kashaf14/OaaS-contracts-and-validation.git@v1.1.3

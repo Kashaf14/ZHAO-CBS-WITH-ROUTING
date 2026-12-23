@@ -21,7 +21,7 @@ from post_optimization.preparation.configuration_preparation import prepare_cbs_
 from optimization.cbs import CBSOptimizer
 from oaas import get_capabilities
 from legacy.cbs_m3_candidate import optimize_m1_m2_m3_candidate
-from tsn_contract_validator.response import validate_common_response
+from tsn_contract_validator.validation.common.schema import response_structural_validation
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 from test_cbs_m3_candidate import m3_request_from_tc1
 
@@ -106,7 +106,7 @@ class TestSyntheticM3ResponseBoundary(unittest.TestCase):
         request = with_test_only_mappings(self.m3_request, m3=True)
         preserved_baseline = deepcopy(request["forwardingPlane"])
         response = build_cbs_response_v13(request, self.legacy)
-        validate_common_response(response)
+        response_structural_validation(response)
         self.assertEqual(request["forwardingPlane"], preserved_baseline)
 
     def test_explicit_cbs_unsupported_device_is_rejected(self):

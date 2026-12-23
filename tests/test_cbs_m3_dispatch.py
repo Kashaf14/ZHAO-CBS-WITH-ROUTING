@@ -24,7 +24,7 @@ from test_cbs_m3_candidate import m3_request_from_tc1
 from test_cbs_m3_response_boundary import with_test_only_mappings
 from post_optimization.preparation.response_adapter import build_cbs_response_v13 as _map_response
 from post_optimization.preparation.configuration_preparation import prepare_cbs_configuration
-from tsn_contract_validator.response import validate_common_response
+from tsn_contract_validator.validation.common.schema import response_structural_validation
 
 TC1 = ROOT / "tests" / "fixtures" / "cbs-paper-tc1-step17-original.json"
 
@@ -82,7 +82,7 @@ class TestCBSM3Dispatch(unittest.TestCase):
         saved = deepcopy(req["forwardingPlane"])
         result = self.optimizer.optimize(build_usecase_from_payload(req))
         response = build_cbs_response_v13(req, result)
-        validate_common_response(response)
+        response_structural_validation(response)
         self.assertEqual(req["forwardingPlane"], saved)
 
     def test_invalid_multiframe_fails_closed(self):
