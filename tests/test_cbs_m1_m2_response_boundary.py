@@ -24,7 +24,7 @@ from optimization.cbs import CBSOptimizer
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 from post_optimization.preparation.response_adapter import build_cbs_response_v13 as _map_response
 from post_optimization.preparation.configuration_preparation import prepare_cbs_configuration
-from tsn_contract_validator.response import validate_common_response
+from tsn_contract_validator.response import response_structural_validation
 
 TC1 = ROOT / "tests" / "fixtures" / "cbs-paper-tc1-step17-original.json"
 EXPECTED_PORTS = {
@@ -108,7 +108,7 @@ class TestCBSM1M2ResponseBoundary(unittest.TestCase):
             self.assertEqual(set(queues), {4, 5}, port)
 
     def test_shared_response_schema_compatibility(self):
-        validate_common_response(self.response)
+        response_structural_validation(self.response)
 
     def test_original_request_and_input_are_not_modified(self):
         self.assertEqual(TC1.read_bytes(), self.original_bytes)

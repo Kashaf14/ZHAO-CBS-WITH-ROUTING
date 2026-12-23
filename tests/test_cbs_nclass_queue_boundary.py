@@ -25,7 +25,7 @@ from post_optimization.preparation.configuration_preparation import prepare_cbs_
 from optimization.cbs import CBSOptimizer
 from oaas import get_capabilities
 from test_cbs_nclass_candidate import synth_request
-from tsn_contract_validator.response import validate_common_response
+from tsn_contract_validator.response import response_structural_validation
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 
 TC1 = ROOT / "tests" / "fixtures" / "cbs-paper-tc1-step17-original.json"
@@ -136,7 +136,7 @@ class TestNClassPhysicalQueueBoundary(unittest.TestCase):
         req, legacy = self.solve(7)
         baseline = deepcopy(req['forwardingPlane'])
         response = build_cbs_response_v13(req, legacy)
-        validate_common_response(response)
+        response_structural_validation(response)
         self.assertEqual(req['forwardingPlane'], baseline)
 
     def test_missing_mapping_for_targeted_class_is_rejected(self):

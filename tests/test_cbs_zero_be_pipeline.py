@@ -22,7 +22,7 @@ from pre_optimization.preparation.route_preparation import prepare_cbs_routes
 from pre_optimization.preparation.solver_usecase import prepare_cbs_solver_usecase
 from post_optimization.preparation.class_restoration import restore_client_classes_in_cbs_result
 from tsn_contract_validator.request import validate_optimizer_request
-from tsn_contract_validator.response import validate_common_response
+from tsn_contract_validator.response import response_structural_validation
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 
 TC2 = ROOT / "paper-comparison" / "zhao_tc2_tc3_tc4_requests" / "TC2" / "zhao-tc2-period-1000us.json"
@@ -48,7 +48,7 @@ class TestZeroBEPipeline(unittest.TestCase):
         self.assertTrue(all(s["beMaxFrameBits"] == be_bytes * 8 for s in result["streams"]))
         prepared = prepare_cbs_configuration(request, result)
         response = build_cbs_response_v13(request, result, prepared=prepared, generated_routes=routes)
-        validate_common_response(response)
+        response_structural_validation(response)
         self.assertEqual(response["status"], "success")
         self.assertEqual(request, original)
         groups = {g["srClass"]: g for g in result["portClassGroups"]}
