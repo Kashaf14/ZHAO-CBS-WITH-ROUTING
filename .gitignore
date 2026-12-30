@@ -224,5 +224,15 @@ __marimo__/
 
 
 .env
-deploy-zhao-cbs-with-routing.sh
-deploy-zhao-cbs.sh
+
+# Local experiments and benchmark results
+/paper-comparison/
+
+# Local deployment scripts
+/deploy-zhao-cbs.sh
+/deploy-zhao-cbs-with-routing.sh
+
+# Historical regression reports and results
+/tests/regression/CBS_M1_TC1_Regression_Test.md
+/tests/regression/cbs-v1.2-response.json
+/tests/regression/evidence/cbs_m1_tc1_2026-11-14.json

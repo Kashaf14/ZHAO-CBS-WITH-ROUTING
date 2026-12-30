@@ -25,8 +25,7 @@ from tsn_contract_validator.request import validate_cnc_request, validate_manage
 from tsn_contract_validator.validation.common.schema import response_structural_validation
 from pre_optimization.preparation.usecase_adapter import build_usecase_from_payload
 
-TC2 = ROOT / "paper-comparison" / "zhao_tc2_tc3_tc4_requests" / "TC2" / "zhao-tc2-period-1000us.json"
-
+TC2 = ROOT / "tests" / "fixtures" / "zhao-tc2-period-1000us.json"
 
 class TestZeroBEPipeline(unittest.TestCase):
     def run_case(self, be_bytes):
